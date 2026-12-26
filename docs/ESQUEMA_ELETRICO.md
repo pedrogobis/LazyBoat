@@ -9,13 +9,15 @@ Este guia foi pensado para você montar o circuito **do zero na protoboard**, ap
 ```mermaid
 flowchart TB
     subgraph ENERGIA["Alimentação e Proteção (2S — 6,4V a 8,4V)"]
-        BAT["2× 18650 em Série (2S)\nB+ (6,4V–8,4V) / B- (GND)"]
-        CHG["Placa Carregadora USB-C 2S\n(B+ e B- direto na bateria)"]
-        SW["Chave Gangorra\n(Interrompe B+)"]
+        BAT["2× 18650 em Série (2S)\nB+ (8,4V) | BM (ponto médio 4,2V) | B- (0V)"]
+        BMS["Placa BMS 2S (3A/5A)\nProteção: curto, sobrecarga e descarga\nSaída protegida: P+ e P- (GND comum)"]
+        CHG["Placa Carregadora USB-C 2S\n(ligada em P+ e P- da BMS)"]
+        SW["Chave Gangorra\n(Interrompe P+)"]
         CAP["Capacitor Eletrolítico\n470µF / 16V (VM ↔ GND)"]
         BUCK["Regulador Step-Down Mini360\nAJUSTAR PARA 5,00V!"]
-        BAT <--> CHG
-        BAT --> SW --> VM(("Barramento VM\n6,4V – 8,4V"))
+        BAT -->|"B+, BM, B-"| BMS
+        BMS <-->|"P+ / P-"| CHG
+        BMS -->|"P+"| SW --> VM(("Barramento VM\n6,4V – 8,4V"))
         VM --- CAP
         VM --> BUCK --> V5(("Barramento 5,0V"))
     end
@@ -74,9 +76,30 @@ A pinagem evita todos os pinos de *boot/strapping* (`GPIO2`, `GPIO8`, `GPIO9`) e
 
 ---
 
-## 3. Esquema dos Dois Divisores de Tensão (Detalhe na Protoboard)
+## 3. Ligação da Placa `BMS 2S` (Proteção das Baterias 18650)
 
-### 3.1 Monitor de Carga da Bateria (`GPIO0`)
+A `BMS 2S` fica **entre** o suporte das duas `18650` e todo o resto do barco (incluindo o carregador USB-C). Ela exige **3 fios** vindos do suporte de baterias e entrega **2 fios protegidos** (`P+` e `P-`):
+
+```text
+  Suporte 2× 18650 (em série)                 Placa BMS 2S (3A ou 5A)
+  ┌─────────────────────────┐                 ┌───────────────────────┐
+  │ (+) Célula 2 ───────────┼────────────────►│ B+   (7,4V–8,4V)      │
+  │ (-) Célula 2 ──┐        │                 │                       │   ┌──► P+ (Carregador USB-C + Chave Gangorra → VM)
+  │                ├────────┼────────────────►│ BM   (ponto médio)    ├───┤
+  │ (+) Célula 1 ──┘        │                 │                       │   └──► P- (Carregador USB-C + GND comum do barco!)
+  │ (-) Célula 1 ───────────┼────────────────►│ B-   (0V da bateria)  │
+  └─────────────────────────┘                 └───────────────────────┘
+```
+
+- **Onde fica o ponto `BM` no suporte 2× 18650?** É a chapinha metálica que liga o negativo de uma pilha ao positivo da outra no próprio suporte — basta soldar um fio fino (`22 AWG`) nessa junção e levar até o pad `BM` da BMS.
+- **Regra de ouro do `GND`:** o terra comum (`GND`) do barco inteiro (carregador, `Mini360`, `ESP32`, `DRV8833` e sensores) **sempre vai no `P-` da BMS — NUNCA direto no `B-`!** Se ligar algo no `B-`, você pula a proteção contra curto-circuito da BMS.
+- **Primeiro despertar da BMS (muito comum!):** após encaixar as 2 pilhas `18650` pela 1ª vez, muitas placas BMS 2S ficam em modo de espera (medindo `0V` entre `P+` e `P-`). Basta conectar o cabo USB-C na **Placa Carregadora 2S** por 1–2 segundos para "acordar" a BMS e liberar os `7,4V–8,4V` na saída!
+
+---
+
+## 4. Esquema dos Dois Divisores de Tensão (Detalhe na Protoboard)
+
+### 4.1 Monitor de Carga da Bateria (`GPIO0`)
 Como a bateria `2S` chega a **8,4V** e o pino do ESP32 só aceita no máximo **3,3V**, dois resistores dividem a tensão proporcionalmente:
 
 ```text
@@ -102,7 +125,7 @@ Como a bateria `2S` chega a **8,4V** e o pino do ESP32 só aceita no máximo **3
 
 ---
 
-### 3.2 Proteção do Pino `ECHO` do `HC-SR04` (`GPIO20`)
+### 4.2 Proteção do Pino `ECHO` do `HC-SR04` (`GPIO20`)
 O `HC-SR04` tradicional é alimentado em `5V` e devolve pulsos de **`5,0V`** no pino `ECHO`. Para proteger o `ESP32-C3` (que trabalha em `3,3V`):
 
 ```text
@@ -123,7 +146,7 @@ O `HC-SR04` tradicional é alimentado em `5V` e devolve pulsos de **`5,0V`** no 
 
 ---
 
-## 4. Os 4 Detalhes que Salvam Iniciantes (Pegadinhas Reais!)
+## 5. Os 5 Detalhes que Salvam Iniciantes (Pegadinhas Reais!)
 
 1. **Pino `EEP` / `SLP` do `DRV8833`:**
    - Na maioria dos módulos `DRV8833`, o chip nasce **dormindo (desativado)**! Você **precisa ligar o pino `EEP` (ou `SLP`) no `3V3` do ESP32** (ou fechar o jumper de solda `J2` atrás da placa) para os motores girarem.
@@ -133,25 +156,28 @@ O `HC-SR04` tradicional é alimentado em `5V` e devolve pulsos de **`5,0V`** no 
    - Não tem problema ligar o `VM` do `DRV8833` nos `8,4V` da bateria! No firmware vamos limitar o PWM máximo para **~75%** (tensão média efetiva `≤ 6,0V`), protegendo os motores DC 130 contra superaquecimento e economizando bateria.
 4. **NUNCA ligue o cabo USB no computador com a chave da bateria ligada ao mesmo tempo (na bancada):**
    - Quando for gravar código via USB-C no ESP32-C3, **desligue a chave gangorra da bateria** (ou desconecte o fio `5V` que vem do `Mini360`). Isso evita conflito de alimentação entre a porta USB do PC e o regulador `Mini360`.
+5. **Segurança da bateria `18650` + `BMS 2S`:**
+   - Use sempre **2 pilhas `18650` idênticas** (mesma marca, capacidade e estado), nunca misture pilhas diferentes e **sempre carregue com a tampa aberta, chave gangorra desligada e sob supervisão**. Se a BMS cortar a saída (`0V` em `P+`/`P-`) após um teste, verifique se não há curto antes de dar o pulso de 1–2 s no carregador USB-C para rearmá-la.
 
 ---
 
-## 5. Checklist de Segurança (Antes de Ligar pela 1ª Vez!)
+## 6. Checklist de Segurança (Antes de Ligar pela 1ª Vez!)
 
 Siga esta ordem exata na bancada — leva 3 minutos e garante zero fumaça:
 
-1. **Regule o `Mini360` isolado:** ligue APENAS a bateria `2S` (via chave) na entrada `IN+`/`IN-` do `Mini360`, **sem nada conectado na saída**. Meça `OUT+`/`OUT-` com o multímetro e gire o parafusinho do potenciômetro devagar até ler **`5,00 V`** (aceitável: `4,95V` a `5,05V`).
-2. **Desligue a chave gangorra** e confira todos os fios `GND` ligados juntos (terra comum).
-3. **Confira a polaridade do capacitor `470 µF`:** perna mais curta / faixa `-` no `GND`, perna longa no `VM` (`+`).
-4. **Ligue a chave sem os motores primeiro:** confira se o LED do `ESP32-C3` e do `MPU6050` acendem e se nada está esquentando ao toque.
-5. **Conecte os 2 motores no `DRV8833` por último** (com as hélices ainda fora do eixo para o primeiro teste!). Se algum motor girar para o lado invertido, basta inverter os 2 fios dele em `OUT1/OUT2` (ou trocar no código).
+1. **Valide a `BMS 2S` primeiro:** solde `B+`, `BM` e `B-` do suporte na BMS (sem as pilhas encaixadas). Insira as 2 `18650` respeitando a polaridade, dê um toque rápido com o carregador USB-C em `P+`/`P-` para acordar a BMS e confirme `7,0V–8,4V` entre `P+` e `P-` no multímetro.
+2. **Regule o `Mini360` isolado:** ligue APENAS a saída `P+`/`P-` da BMS (via chave) na entrada `IN+`/`IN-` do `Mini360`, **sem nada conectado na saída**. Meça `OUT+`/`OUT-` com o multímetro e gire o parafusinho do potenciômetro devagar até ler **`5,00 V`** (aceitável: `4,95V` a `5,05V`).
+3. **Desligue a chave gangorra** e confira todos os fios `GND` ligados juntos no `P-` da BMS (terra comum).
+4. **Confira a polaridade do capacitor `470 µF`:** perna mais curta / faixa `-` no `GND`, perna longa no `VM` (`+`).
+5. **Ligue a chave sem os motores primeiro:** confira se o LED do `ESP32-C3` e do `MPU6050` acendem e se nada está esquentando ao toque.
+6. **Conecte os 2 motores no `DRV8833` por último** (com as hélices ainda fora do eixo para o primeiro teste!). Se algum motor girar para o lado invertido, basta inverter os 2 fios dele em `OUT1/OUT2` (ou trocar no código).
 
 ---
 
-## 6. Ordem Sugerida de Montagem na Protoboard
+## 7. Ordem Sugerida de Montagem na Protoboard
 
-1. **Barramentos:** monte o trilho `GND` (azul) e `5V` (vermelho) na protoboard. Mantenha o `VM` (`7,4V`) separado do trilho de `5V`!
-2. **Energia:** `2× 18650` → `Chave` → `VM` + `Capacitor 470µF` → `Mini360` (já ajustado para `5,00V`) → trilho `5V`.
+1. **Barramentos:** monte o trilho `GND` (azul, vindo de `P-` da BMS) e `5V` (vermelho) na protoboard. Mantenha o `VM` (`7,4V`) separado do trilho de `5V`!
+2. **Energia e Proteção:** `2× 18650` → `BMS 2S` (`B+`, `BM`, `B-`) → `P+`/`P-` (Carregador USB-C 2S + `Chave`) → `VM` + `Capacitor 470µF` → `Mini360` (já ajustado para `5,00V`) → trilho `5V`.
 3. **Cérebro:** encaixe o `ESP32-C3 SuperMini` (`5V` e `GND`).
 4. **Sensores:** ligue o `MPU6050` (`3V3`, `GND`, `GPIO7`, `GPIO10`), o `HC-SR04` (`5V`, `GND`, `GPIO1`, `ECHO` via divisor para `GPIO20`) e o divisor da bateria (`VM` → `100kΩ/47kΩ` → `GPIO0`).
 5. **Driver e Motores:** ligue o `DRV8833` (`VM`, `GND`, `EEP → 3V3`, `GPIO3–6`) e por fim os 2 motores DC com seus capacitores `100nF`.

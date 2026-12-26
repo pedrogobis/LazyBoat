@@ -32,7 +32,9 @@ O **LazyBoat** é um projeto de aprendizado prático de eletrônica, programaç�
 
 ```mermaid
 flowchart LR
-    BAT["2x 18650 (7.4V)"] --> SW["Chave Liga/Desliga"]
+    BAT["2x 18650 (7.4V)"] --> BMS["BMS 2S (3A/5A)"]
+    BMS <--> CHG["Carregador USB-C 2S"]
+    BMS --> SW["Chave Liga/Desliga"]
     SW --> VM["Barramento VM (6.4V-8.4V)"]
     VM --> BUCK["Regulador Buck Mini360 (5V)"]
     VM --> DRV["Driver Ponte H DRV8833"]
@@ -68,8 +70,9 @@ flowchart LR
 | 1 | **Driver de Motor `DRV8833`** | 2 canais, 2.7V–10.8V, 1.5A/canal | Ponte H com MOSFETs (controle de sentido + PWM) |
 | 2 | **Motores DC 130 ou 180** | 6V–7.4V, eixo 2mm | Propulsão aérea diferencial |
 | 1 par | **Hélices leves (1 CW + 1 CCW)** | 55mm–65mm, furo 2mm | Empuxo aéreo com cancelamento de torque |
-| 2 | **Baterias `18650`** | Li-Ion 3.7V (2000–3000mAh) + suporte 2S | Alimentação 7.4V nominal (8.4V carregada) |
-| 1 | **Carregador externo 18650** | 2 slots USB (ou placa BMS 2S) | Recarga segura fora do casco |
+| 2 | **Baterias `18650`** | Li-Ion 3.7V (~2000mAh) + suporte 2S | Alimentação 7.4V nominal (8.4V carregada) |
+| 1 | **Placa `BMS 2S` (3A ou 5A)** | Proteção 2S (`B+`, `BM`, `B-` → `P+`/`P-`) | Proteção por hardware contra curto-circuito, sobrecarga e descarga profunda |
+| 1 | **Placa carregadora USB-C `2S`** | Módulo 2S 8.4V Type-C (ligado em `P+`/`P-`) | Recarga segura com carregador comum de celular |
 | 1 | **Regulador Step-Down (Buck)** | `Mini360` ou `MP1584` (ajustar para **5.0V**) | Regulação eficiente para alimentar o ESP32 sem brownout |
 | 1 | **Sensor `INA219`** | Módulo I2C (até 26V / 3.2A) | Medição de carga da bateria (V), corrente (A) e potência (W) |
 | 1 | **Sensor `MPU6050`** | Módulo GY-521 (I2C, 3.3V–5V) | Detecção de inclinação/ondas (pitch/roll) e rumo (yaw) |
