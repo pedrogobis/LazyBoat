@@ -1,0 +1,29 @@
+# PlatformIO / Arduino / ESP-IDF
+.pio/
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+build/
+sdkconfig.old
+
+# CAD / 3D Printing temporary & slicer caches
+*.FCBak
+*.FCStd1
+*.bak
+*.tmp
+*.gcode
+*.3mf.bak
+
+# Python / Scripts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.env

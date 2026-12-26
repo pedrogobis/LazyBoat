@@ -1,0 +1,116 @@
+<p align="center">
+  <img src="assets/logo.jpg" alt="LazyBoat Logo" width="240" />
+</p>
+
+<h1 align="center">LazyBoat</h1>
+
+<p align="center">
+  <strong>Barco RC &amp; Autônomo DIY com ESP32-C3 SuperMini — Projeto didático de eletrônica, eficiência energética e impressão 3D em PETG.</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/MCU-ESP32--C3%20SuperMini-00B4D8?style=flat-square" alt="ESP32-C3" />
+  <img src="https://img.shields.io/badge/3D%20Print-PETG%20(Anycubic%20Kobra%204)-1D3557?style=flat-square" alt="PETG Kobra 4" />
+  <img src="https://img.shields.io/badge/Controle-Wi--Fi%20WebApp-2A9D8F?style=flat-square" alt="Wi-Fi WebApp" />
+  <img src="https://img.shields.io/badge/Vers%C3%A3o-V1%20Aerobarco%20Eficiente-E76F51?style=flat-square" alt="V1 Airboat" />
+</p>
+
+---
+
+## Visão do Projeto
+
+O **LazyBoat** é um projeto de aprendizado prático de eletrônica, programação embarcada e fabricação digital (impressão 3D em PETG), desenvolvido para navegação em piscina com controle pelo celular e modo autônomo.
+
+- **V1 (Atual — Aerobarco de Alta Eficiência Energética):** arquitetura simples, sem furos abaixo da linha d'água (motores e hélices aéreos com direção diferencial), 100% focado em mínimo arrasto hidrodinâmico, monitoramento de energia e estabilidade em ondas.
+- **V2 (Futuro — Estilo Iate):** evolução estética e mecânica para um modelo estilo iate com propulsão submersa vedada.
+
+---
+
+## Arquitetura do Sistema (V1)
+
+```mermaid
+flowchart LR
+    BAT["2x 18650 (7.4V)"] --> SW["Chave Liga/Desliga"]
+    SW --> INA["INA219 (Bateria e Watts)"]
+    INA --> BUCK["Regulador Buck 5V"]
+    INA --> DRV["Driver Ponte H DRV8833"]
+    BUCK --> ESP["ESP32-C3 SuperMini"]
+    ESP -- "PWM (4 pinos)" --> DRV
+    DRV --> ML["Motor DC Esquerdo (CW)"]
+    DRV --> MR["Motor DC Direito (CCW)"]
+    MPU["MPU6050 (Inclinação / Ondas)"] <-- "I2C" --> ESP
+    INA <-- "I2C" --> ESP
+    US["Ultrassônico Frontal"] --> ESP
+    CELL["Celular (Wi-Fi WebApp)"] <-- "Wi-Fi AP + WebSocket" --> ESP
+```
+
+### Destaques Técnicos
+- **Propulsão diferencial aérea (2 motores DC, sem servo e sem leme):** controle de frente, ré e curvas variando o PWM entre motor esquerdo e direito — menos peças móveis e zero risco de infiltração pelo eixo.
+- **Monitoramento de bateria e eficiência energética (`INA219`):** mede tensão, corrente e potência em tempo real no mesmo barramento I2C do sensor de inclinação, permitindo estimar a carga restante (%) e comparar a eficiência de cada perfil de aceleração.
+- **Adaptação a inclinação e ondas (`MPU6050`):** acelerômetro + giroscópio 6 eixos detecta balanço (pitch/roll) e desvios de direção (yaw) para ajustar a potência dos motores automaticamente.
+- **Desvio autônomo de bordas (Ultrassônico frontal):** detecta a parede da piscina e executa manobras de desvio no modo autônomo.
+- **Controle pelo celular sem app externo:** o ESP32-C3 sobe um ponto de acesso Wi-Fi (`LazyBoat`) com interface web responsiva (joystick virtual, telemetria de bateria/potência, horizonte/inclinação e botão Manual/Autônomo) + *failsafe* automático se perder conexão.
+
+---
+
+## Lista de Compras (BOM — V1)
+
+| Qtd | Componente | Especificação Recomendada | Função & Conceito Aprendido |
+| :-: | :--- | :--- | :--- |
+| 1 | **ESP32-C3 SuperMini** *(já possui)* | RISC-V, Wi-Fi/BLE, USB-C | Controlador principal, Wi-Fi WebApp, PWM e I2C |
+| 1 | **Driver de Motor `DRV8833`** | 2 canais, 2.7V–10.8V, 1.5A/canal | Ponte H com MOSFETs (controle de sentido + PWM) |
+| 2 | **Motores DC 130 ou 180** | 6V–7.4V, eixo 2mm | Propulsão aérea diferencial |
+| 1 par | **Hélices leves (1 CW + 1 CCW)** | 55mm–65mm, furo 2mm | Empuxo aéreo com cancelamento de torque |
+| 2 | **Baterias `18650`** | Li-Ion 3.7V (2000–3000mAh) + suporte 2S | Alimentação 7.4V nominal (8.4V carregada) |
+| 1 | **Carregador externo 18650** | 2 slots USB (ou placa BMS 2S) | Recarga segura fora do casco |
+| 1 | **Regulador Step-Down (Buck)** | `Mini360` ou `MP1584` (ajustar para **5.0V**) | Regulação eficiente para alimentar o ESP32 sem brownout |
+| 1 | **Sensor `INA219`** | Módulo I2C (até 26V / 3.2A) | Medição de carga da bateria (V), corrente (A) e potência (W) |
+| 1 | **Sensor `MPU6050`** | Módulo GY-521 (I2C, 3.3V–5V) | Detecção de inclinação/ondas (pitch/roll) e rumo (yaw) |
+| 1 | **Sensor Ultrassônico** | `HC-SR04P` ou `RCWL-1601` *(prefira versão 3.3V)* | Detecção da borda da piscina no modo autônomo |
+| 1 | **Chave Liga/Desliga** | Mini chave gangorra (3A+) | Corte geral de energia |
+| 1 kit | **Capacitores de filtragem** | 1x 470µF–1000µF (16V) + 3x cerâmico 100nF | Filtragem de ruído dos motores e picos de corrente |
+| 1 kit | **Prototipagem e fixação** | Mini protoboard, jumpers, fio 22AWG, parafusos M3 inox, borracha EVA/silicone | Testes de bancada, montagem e vedação da tampa |
+
+> **Nota sobre o sensor ultrassônico:** Se comprar o `HC-SR04` tradicional (5V), use um divisor de tensão com 2 resistores (`1kΩ` + `2kΩ`) no pino `ECHO` para limitar o sinal a `3.3V` e proteger o ESP32-C3. As versões `HC-SR04P` e `RCWL-1601` operam nativamente em `3.3V`.
+
+---
+
+## Pinagem Preliminar (ESP32-C3 SuperMini)
+
+Pinagem planejada para evitar os pinos de *boot/strapping* (`GPIO2`, `GPIO8`, `GPIO9`) e manter a USB nativa (`GPIO18`, `GPIO19`) livre para gravação e monitor serial:
+
+| Pino ESP32-C3 | Conexão | Observação |
+| :--- | :--- | :--- |
+| `5V` / `GND` | Saída do Buck 5V | Ajustar o Buck com multímetro para 5.0V antes de conectar |
+| `3V3` | VCC de `MPU6050`, `INA219` e `HC-SR04P` | Alimentação lógica 3.3V limpa |
+| `GPIO3`, `GPIO4` | `DRV8833` — `AIN1`, `AIN2` | PWM Motor Esquerdo |
+| `GPIO5`, `GPIO6` | `DRV8833` — `BIN1`, `BIN2` | PWM Motor Direito |
+| `GPIO7` | Barramento I2C — `SDA` | Compartilhado por `INA219` (`0x40`) e `MPU6050` (`0x68`) |
+| `GPIO10` | Barramento I2C — `SCL` | Compartilhado por `INA219` e `MPU6050` |
+| `GPIO1` | Ultrassônico — `TRIG` | Disparo do pulso |
+| `GPIO20` | Ultrassônico — `ECHO` | Retorno do pulso (3.3V) |
+| `GPIO0` | *(Livre — ADC1)* | Reserva para divisor resistivo ou sensor extra |
+| `GPIO8` | LED interno da placa | Indicador de status Wi-Fi / Autônomo |
+
+---
+
+## Conceitos de Design — V1 (PETG / Anycubic Kobra 4)
+
+Três propostas visuais de aerobarco desenhadas com foco em **eficiência energética** (cascos esguios de baixo arrasto hidrodinâmico, hélices com duto protetor e geometria amigável para impressão em PETG):
+
+| Opção 1 — Catamarã Hidrodinâmico | Opção 2 — Monocasco Aero "Teardrop" | Opção 3 — Trimarã "Hydro-Wing" |
+| :---: | :---: | :---: |
+| ![Catamarã](assets/design_01_catamaran.jpg) | ![Monocasco](assets/design_02_monohull.jpg) | ![Trimarã](assets/design_03_trimaran.jpg) |
+| **Máxima eficiência + estabilidade lateral.** Dois flutuadores finos cortam a água com pouquíssimo arrasto; deck central seco e espaçoso. | **Mais simples de imprimir e vedar.** Casco único selado, sem pontes ou braços finos; excelente para uma primeira impressão em PETG. | **Visual futurista + menor arrasto frontal.** Casco central ultra-fino com flutuadores laterais estabilizadores (impresso em partes modulares). |
+
+---
+
+## Roadmap
+
+- [x] Definir arquitetura eletrônica e sensores (ESP32-C3, DRV8833, INA219, MPU6050, Ultrassônico)
+- [x] Criar identidade visual, documentação inicial e estudos de design V1
+- [ ] Escolher o modelo V1 e modelar o casco 3D otimizado para PETG (Anycubic Kobra 4)
+- [ ] Montar circuito de bancada e validar sensores (I2C + PWM + ultrassônico)
+- [ ] Desenvolver firmware (Wi-Fi WebApp + leitura de bateria/ondas + modo autônomo)
+- [ ] Imprimir casco em PETG, vedar tampa e realizar testes na piscina
+- [ ] **V2:** Evolução para o design estilo Iate
