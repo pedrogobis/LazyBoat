@@ -94,14 +94,27 @@ Pinagem planejada para evitar os pinos de *boot/strapping* (`GPIO2`, `GPIO8`, `G
 
 ---
 
-## Conceitos de Design — V1 (PETG / Anycubic Kobra 4)
+## Design Escolhido — V1 Catamarã Hidrodinâmico (CAD Pronto para PETG)
 
-Três propostas visuais de aerobarco desenhadas com foco em **eficiência energética** (cascos esguios de baixo arrasto hidrodinâmico, hélices com duto protetor e geometria amigável para impressão em PETG):
+O modelo escolhido para a **V1** foi a **Opção 1 — Catamarã Hidrodinâmico (320 mm modular)**, priorizando estabilidade em curvas (baixa e alta velocidade), baixo arrasto e facilidade de impressão em PETG na **Anycubic Kobra 4**.
 
-| Opção 1 — Catamarã Hidrodinâmico | Opção 2 — Monocasco Aero "Teardrop" | Opção 3 — Trimarã "Hydro-Wing" |
+- **Código paramétrico (Build123d):** [`cad/lazyboat_v1_catamaran.py`](cad/lazyboat_v1_catamaran.py)
+- **Modelo CAD neutro (STEP):** [`cad/lazyboat_v1_catamaran.step`](cad/lazyboat_v1_catamaran.step)
+- **10 STLs pré-orientados para fatiar:** [`cad/stl/`](cad/stl/)
+- **Guia completo de impressão PETG e montagem:** [`cad/PRINT_GUIDE.md`](cad/PRINT_GUIDE.md)
+
+| Vistas Ortogonais + Isométrica (CAD) | Corte Interno (`XZ`) |
+| :---: | :---: |
+| ![Vistas CAD](cad/lazyboat_v1_catamaran_views.png) | ![Corte CAD](cad/lazyboat_v1_catamaran_section_views.png) |
+
+<details>
+<summary>Ver os 3 estudos visuais iniciais (conceitos comparados antes da modelagem)</summary>
+
+| Opção 1 — Catamarã *(Escolhido)* | Opção 2 — Monocasco Aero | Opção 3 — Trimarã "Hydro-Wing" |
 | :---: | :---: | :---: |
 | ![Catamarã](assets/design_01_catamaran.jpg) | ![Monocasco](assets/design_02_monohull.jpg) | ![Trimarã](assets/design_03_trimaran.jpg) |
-| **Máxima eficiência + estabilidade lateral.** Dois flutuadores finos cortam a água com pouquíssimo arrasto; deck central seco e espaçoso. | **Mais simples de imprimir e vedar.** Casco único selado, sem pontes ou braços finos; excelente para uma primeira impressão em PETG. | **Visual futurista + menor arrasto frontal.** Casco central ultra-fino com flutuadores laterais estabilizadores (impresso em partes modulares). |
+
+</details>
 
 ---
 
@@ -109,7 +122,7 @@ Três propostas visuais de aerobarco desenhadas com foco em **eficiência energ�
 
 - [x] Definir arquitetura eletrônica e sensores (ESP32-C3, DRV8833, INA219, MPU6050, Ultrassônico)
 - [x] Criar identidade visual, documentação inicial e estudos de design V1
-- [ ] Escolher o modelo V1 e modelar o casco 3D otimizado para PETG (Anycubic Kobra 4)
+- [x] Escolher o modelo V1 (Catamarã) e modelar o casco 3D paramétrico otimizado para PETG (Anycubic Kobra 4)
 - [ ] Montar circuito de bancada e validar sensores (I2C + PWM + ultrassônico)
 - [ ] Desenvolver firmware (Wi-Fi WebApp + leitura de bateria/ondas + modo autônomo)
 - [ ] Imprimir casco em PETG, vedar tampa e realizar testes na piscina
