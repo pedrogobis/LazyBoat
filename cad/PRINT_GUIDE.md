@@ -53,12 +53,12 @@ Para peças **estanques (à prova d'água)** em PETG:
 
 ## 4. Ferragens e Vedação para Montagem
 
-- **Insertos roscados de latão M3** (`Ø4,2 mm × 5–6 mm`, 22 unidades: 16 nos cascos + 6 nas orelhas da tampa) *ou parafusos M3 auto-atarrachantes em plástico*
-- **Parafusos M3 inox:**
+- **Fixação direta no PETG (sem insertos de latão):** todos os `22` furos roscados dos cascos (`16`) e da tampa (`6`) foram ajustados para **`Ø2,85 mm`**, permitindo roscar parafusos `M3` diretamente no PETG com aperto firme *(dica: rosqueie devagar na 1ª vez para abrir o fio da rosca sem espanar)*.
+- **Parafusos M3 (inox ou zincados com proteção na cabeça):**
   - `8× M3 × 12 mm` (fixam a ponte dianteira nos cascos de proa)
   - `8× M3 × 16 mm` (atravessam a base dos pylons + ponte traseira + cascos de popa)
   - `6× M3 × 10 mm` (fixam a tampa transparente no pod de eletrônica)
   - `2× M3 × 6 mm` (parafusos de trava dos motores DC 130/180 no topo das naceles)
-- **Vedação da tampa:** cordão de silicone `Ø2,0 mm` (ou junta impressa em TPU) assentado no canal contínuo da tampa.
-- **Cola para unir Proa + Popa + Chaveta (`hull_key_*`):** cola epóxi bicomponente (Araldite) ou cola de contato/silicone neutro ao redor da junta `X=0` para garantir vedação absoluta.
+- **Vedação da tampa:** tira de EVA `2 mm` ou cordão de silicone `Ø2,0 mm` assentado no canal contínuo da tampa.
+- **Cola para unir Proa + Popa + Chaveta (`hull_key_*`):** cola epóxi bicomponente ou cola instantânea + vedação com silicone neutro ao redor da junta `X=0`.
 - **Passagem dos fios dos motores (2 furos traseiros `Ø6 mm`):** passar os fios e vedar o furo com silicone neutro ou cola quente depois de testar a bancada.

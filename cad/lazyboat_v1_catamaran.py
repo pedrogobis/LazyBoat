@@ -47,7 +47,7 @@ KEY_Z = 30.0
 # Hull-to-Bridge M3 Mounting Fasteners (8x per hull = 16x total, or 4x2 pairs)
 HULL_BOLT_XS = [-96.0, -78.0, 42.0, 62.0]
 M3_CLEARANCE_D = 3.4
-M3_INSERT_D = 4.2            # M3 brass heat-set insert bore
+M3_INSERT_D = 2.85           # Direct M3 self-tapping pilot bore in PETG (no brass inserts needed)
 M3_HOLE_DEPTH = 9.0
 BOLT_Y_OFFSETS = [-14.0, 14.0]
 
@@ -259,7 +259,7 @@ def build_pontoon_and_key(side_sign: float):
     key_solid = Pos(0.0, 0.0, KEY_Z - FDM_CLEARANCE) * Box(KEY_LEN, KEY_W, KEY_H)
     key_solid = fillet(key_solid.edges().filter_by(Axis.X), radius=3.0)
 
-    # Drill M3 heat-set insert holes
+    # Drill M3 direct-thread pilot holes in PETG (Ø2.85 mm)
     for bx in HULL_BOLT_XS:
         for by in BOLT_Y_OFFSETS:
             hole = Pos(bx, by, HULL_HEIGHT - M3_HOLE_DEPTH / 2.0) * Cylinder(
@@ -403,7 +403,7 @@ def build_bridge_and_pod():
         extrude(amount=GASKET_D + 1.0)
     combined = combined - groove_bp.part
 
-    # 3G. Drill 6x M3 heat-set insert holes in the outboard fastener ears
+    # 3G. Drill 6x M3 direct-thread pilot holes in the outboard fastener ears (Ø2.85 mm)
     for bx, by in LID_BOLT_PTS:
         hole = Pos(bx, by, POD_Z_TOP - 5.0) * Cylinder(radius=M3_INSERT_D / 2.0, height=11.0)
         combined = combined - hole

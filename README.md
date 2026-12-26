@@ -28,28 +28,31 @@ O **LazyBoat** é um projeto de aprendizado prático de eletrônica, programaç�
 
 ## Arquitetura do Sistema (V1)
 
+> **Esquema elétrico detalhado (pino a pino para protoboard + checklist de segurança):** [`docs/ESQUEMA_ELETRICO.md`](docs/ESQUEMA_ELETRICO.md)
+
 ```mermaid
 flowchart LR
     BAT["2x 18650 (7.4V)"] --> SW["Chave Liga/Desliga"]
-    SW --> INA["INA219 (Bateria e Watts)"]
-    INA --> BUCK["Regulador Buck 5V"]
-    INA --> DRV["Driver Ponte H DRV8833"]
+    SW --> VM["Barramento VM (6.4V-8.4V)"]
+    VM --> BUCK["Regulador Buck Mini360 (5V)"]
+    VM --> DRV["Driver Ponte H DRV8833"]
+    VM --> DIV["Divisor de Tensão (100k + 47k)"]
     BUCK --> ESP["ESP32-C3 SuperMini"]
+    DIV -- "GPIO0 (ADC)" --> ESP
     ESP -- "PWM (4 pinos)" --> DRV
     DRV --> ML["Motor DC Esquerdo (CW)"]
     DRV --> MR["Motor DC Direito (CCW)"]
-    MPU["MPU6050 (Inclinação / Ondas)"] <-- "I2C" --> ESP
-    INA <-- "I2C" --> ESP
-    US["Ultrassônico Frontal"] --> ESP
+    MPU["MPU6050 (Inclinação / Ondas)"] <-- "I2C (GPIO7/10)" --> ESP
+    US["Ultrassônico HC-SR04"] -- "GPIO1 / GPIO20" --> ESP
     CELL["Celular (Wi-Fi WebApp)"] <-- "Wi-Fi AP + WebSocket" --> ESP
 ```
 
 ### Destaques Técnicos
 - **Propulsão diferencial aérea (2 motores DC, sem servo e sem leme):** controle de frente, ré e curvas variando o PWM entre motor esquerdo e direito — menos peças móveis e zero risco de infiltração pelo eixo.
-- **Monitoramento de bateria e eficiência energética (`INA219`):** mede tensão, corrente e potência em tempo real no mesmo barramento I2C do sensor de inclinação, permitindo estimar a carga restante (%) e comparar a eficiência de cada perfil de aceleração.
+- **Monitoramento de bateria (`GPIO0 ADC` ou `INA219` opcional):** mede a tensão e estima a carga restante (%) da bateria 2S com proteção automática de corte em `6,4V` *(opcionalmente pode evoluir para `INA219` via I2C para medir também corrente e Watts)*.
 - **Adaptação a inclinação e ondas (`MPU6050`):** acelerômetro + giroscópio 6 eixos detecta balanço (pitch/roll) e desvios de direção (yaw) para ajustar a potência dos motores automaticamente.
-- **Desvio autônomo de bordas (Ultrassônico frontal):** detecta a parede da piscina e executa manobras de desvio no modo autônomo.
-- **Controle pelo celular sem app externo:** o ESP32-C3 sobe um ponto de acesso Wi-Fi (`LazyBoat`) com interface web responsiva (joystick virtual, telemetria de bateria/potência, horizonte/inclinação e botão Manual/Autônomo) + *failsafe* automático se perder conexão.
+- **Desvio autônomo de bordas (`HC-SR04` frontal):** detecta a parede da piscina e executa manobras de desvio no modo autônomo.
+- **Controle pelo celular sem app externo:** o ESP32-C3 sobe um ponto de acesso Wi-Fi (`LazyBoat`) com interface web responsiva (joystick virtual, telemetria de bateria, horizonte/inclinação e botão Manual/Autônomo) + *failsafe* automático se perder conexão.
 
 ---
 
@@ -89,7 +92,7 @@ Pinagem planejada para evitar os pinos de *boot/strapping* (`GPIO2`, `GPIO8`, `G
 | `GPIO10` | Barramento I2C — `SCL` | Compartilhado por `INA219` e `MPU6050` |
 | `GPIO1` | Ultrassônico — `TRIG` | Disparo do pulso |
 | `GPIO20` | Ultrassônico — `ECHO` | Retorno do pulso (3.3V) |
-| `GPIO0` | *(Livre — ADC1)* | Reserva para divisor resistivo ou sensor extra |
+| `GPIO0` | Divisor da Bateria (`100kΩ + 47kΩ`) | Leitura ADC da carga da bateria (`2,05V` a `2,69V`) |
 | `GPIO8` | LED interno da placa | Indicador de status Wi-Fi / Autônomo |
 
 ---
@@ -123,7 +126,8 @@ O modelo escolhido para a **V1** foi a **Opção 1 — Catamarã Hidrodinâmico 
 - [x] Definir arquitetura eletrônica e sensores (ESP32-C3, DRV8833, INA219, MPU6050, Ultrassônico)
 - [x] Criar identidade visual, documentação inicial e estudos de design V1
 - [x] Escolher o modelo V1 (Catamarã) e modelar o casco 3D paramétrico otimizado para PETG (Anycubic Kobra 4)
-- [ ] Montar circuito de bancada e validar sensores (I2C + PWM + ultrassônico)
+- [x] Documentar esquema elétrico completo, divisores de tensão e checklist de bancada (`docs/ESQUEMA_ELETRICO.md`)
 - [ ] Desenvolver firmware (Wi-Fi WebApp + leitura de bateria/ondas + modo autônomo)
+- [ ] Montar circuito de bancada e validar sensores (I2C + PWM + ultrassônico)
 - [ ] Imprimir casco em PETG, vedar tampa e realizar testes na piscina
 - [ ] **V2:** Evolução para o design estilo Iate
