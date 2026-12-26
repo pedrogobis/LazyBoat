@@ -48,11 +48,15 @@ flowchart LR
 ```
 
 ### Destaques Técnicos
-- **Propulsão diferencial aérea (2 motores DC, sem servo e sem leme):** controle de frente, ré e curvas variando o PWM entre motor esquerdo e direito — menos peças móveis e zero risco de infiltração pelo eixo.
-- **Monitoramento de bateria (`GPIO0 ADC` ou `INA219` opcional):** mede a tensão e estima a carga restante (%) da bateria 2S com proteção automática de corte em `6,4V` *(opcionalmente pode evoluir para `INA219` via I2C para medir também corrente e Watts)*.
-- **Adaptação a inclinação e ondas (`MPU6050`):** acelerômetro + giroscópio 6 eixos detecta balanço (pitch/roll) e desvios de direção (yaw) para ajustar a potência dos motores automaticamente.
-- **Desvio autônomo de bordas (`HC-SR04` frontal):** detecta a parede da piscina e executa manobras de desvio no modo autônomo.
-- **Controle pelo celular sem app externo:** o ESP32-C3 sobe um ponto de acesso Wi-Fi (`LazyBoat`) com interface web responsiva (joystick virtual, telemetria de bateria, horizonte/inclinação e botão Manual/Autônomo) + *failsafe* automático se perder conexão.
+- **Propulsão diferencial aérea (2 motores DC, sem servo e sem leme):** controle de frente, ré e curvas variando o PWM (`20 kHz`, teto seguro `75%`) entre motor esquerdo e direito — menos peças móveis e zero risco de infiltração pelo eixo.
+- **Monitoramento de bateria (`GPIO0 ADC`):** mede a tensão e carga restante (%) da bateria 2S via divisor resistivo (`100kΩ + 47kΩ`) com **Modo ECO automático abaixo de `20%`** e **corte de proteção em `6,4V`**.
+- **Adaptação bidirecional a ondas e estabilidade (`MPU6050`):** acelera mais (**`BOOST ONDA`**) ao subir ondas de proa (`Pitch ≥ +5°`), reduz ao descer/inclinar (**`REDUZ ONDA / ROLL`**) e trava o rumo contra marolas laterais.
+- **Mapeamento 360° da piscina e navegação inteligente (`HC-SR04` + `MPU6050`):**
+  - **Mapeamento 360° inicial:** estima as dimensões da piscina e navega para o centro.
+  - **4 padrões aleatórios no meio da piscina (`AUTO ECO` e `RADICAL`):** *Reto no Meio*, *Zig-Zag (±38°)*, *Quadrado (90°)* e *Circuito Suave*, buscando sempre o campo mais vazio antes de encostar nas bordas.
+  - **Modo `RADICAL`:** executa 4 manobras guiadas por giroscópio (*Pião 360°*, *Cavalo-de-Pau 180°*, *Slalom S-Drift* e *Launch Control*) a cada `15 s` com evasão prioritária de objetos súbitos.
+- **Resiliência a falhas (FDIR):** opera em **modo monomotor (remada pulsada com reverso)** se 1 motor parar, **modo por tempo** se o `MPU6050` desconectar, **patrulha segura** se o ultrassônico falhar e **failsafe de 1 s** se perder o celular.
+- **Controle pelo celular sem app externo:** Wi-Fi AP (`LazyBoat`, `http://192.168.4.1`) com joystick virtual WebSocket, telemetria ao vivo, alertas FDIR e Modo Bancada.
 
 ---
 
@@ -121,13 +125,22 @@ O modelo escolhido para a **V1** foi a **Opção 1 — Catamarã Hidrodinâmico 
 
 ---
 
+## Firmware, Controle pelo Celular e Simulador Web
+
+- **Projeto PlatformIO (`ESP32-C3 SuperMini`):** [`firmware/`](firmware/) — guia de gravação e calibração em [`firmware/README.md`](firmware/README.md)
+- **Simulador Interativo de Piscina (HTML5/JS):** [`simulator/index.html`](simulator/index.html) — abra no navegador para testar o controle de celular, os modos `Manual`, `Auto ECO` e `RADICAL (15 s)`, lançar bolas/obstáculos na água e injetar falhas FDIR ao vivo!
+- **WebApp embarcado (`http://192.168.4.1`, Wi-Fi `LazyBoat`):** joystick virtual WebSocket, telemetria em tempo real, perfis `ECO / NORMAL / MAX`, `Manual / Auto ECO / Auto RADICAL / Modo Bancada` e adaptações automáticas a falhas (**FDIR**: bateria `<20%`, falha de 1 motor, falha de `MPU6050`, falha de `HC-SR04`).
+
+---
+
 ## Roadmap
 
-- [x] Definir arquitetura eletrônica e sensores (ESP32-C3, DRV8833, INA219, MPU6050, Ultrassônico)
+- [x] Definir arquitetura eletrônica e sensores (ESP32-C3, DRV8833, MPU6050, Ultrassônico, Monitor de bateria ADC)
 - [x] Criar identidade visual, documentação inicial e estudos de design V1
 - [x] Escolher o modelo V1 (Catamarã) e modelar o casco 3D paramétrico otimizado para PETG (Anycubic Kobra 4)
 - [x] Documentar esquema elétrico completo, divisores de tensão e checklist de bancada (`docs/ESQUEMA_ELETRICO.md`)
-- [ ] Desenvolver firmware (Wi-Fi WebApp + leitura de bateria/ondas + modo autônomo)
+- [x] Desenvolver firmware PlatformIO + WebApp + mapeamento 360°, ondas bidirecionais e resiliência FDIR (`firmware/`)
+- [x] Criar simulador web interativo de piscina 2D + tela do celular + injeção de falhas (`simulator/index.html`)
 - [ ] Montar circuito de bancada e validar sensores (I2C + PWM + ultrassônico)
 - [ ] Imprimir casco em PETG, vedar tampa e realizar testes na piscina
 - [ ] **V2:** Evolução para o design estilo Iate

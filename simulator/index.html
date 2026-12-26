@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LazyBoat V1 — Simulador de Piscina & Controle Celular</title>
+<style>
+  :root {
+    --bg: #050d1a;
+    --panel: #0c1b30;
+    --card: #102440;
+    --border: #1e3a5f;
+    --accent: #00b4d8;
+    --ok: #2ec4b6;
+    --warn: #f4a261;
+    --err: #e63946;
+    --txt: #eaf4f8;
+    --mut: #8da9c4;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+  body {
+    margin: 0; background: var(--bg); color: var(--txt);
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .5px; }
+  .brand span.tag {
+    font-size: .72rem; background: rgba(0,180,216,.15); color: var(--accent);
+    border: 1px solid rgba(0,180,216,.4); padding: 3px 8px; border-radius: 999px;
+  }
+  .sim-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  }
+  .sim-btn {
+    background: var(--card); color: var(--txt); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px; font-size: .75rem; font-weight: 700; cursor: pointer;
+    transition: .15s;
+  }
+  .sim-btn:hover { border-color: var(--accent); }
+  .sim-btn.fault { background: var(--err); border-color: var(--err); color: #fff; }
+  .sim-btn.warn  { background: var(--warn); border-color: var(--warn); color: #08121f; }
+  .sim-btn.ok    { background: var(--ok); border-color: var(--ok); color: #061820; }
+  .sim-grp {
+    display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,.03);
+    border: 1px solid var(--border); padding: 4px 8px; border-radius: 10px;
+  }
+  .sim-grp label { font-size: .7rem; color: var(--mut); text-transform: uppercase; font-weight: 700; }
+
+  .main {
+    flex: 1; display: grid; grid-template-columns: 1fr 390px; gap: 14px;
+    padding: 14px; max-width: 1440px; width: 100%; margin: 0 auto; align-items: start;
+  }
+  @media (max-width: 980px) {
+    .main { grid-template-columns: 1fr; }
+  }
+
+  /* Pool Arena */
+  .arena-wrap {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .arena-head {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    font-size: .8rem; color: var(--mut);
+  }
+  .canvas-box {
+    position: relative; width: 100%; aspect-ratio: 3 / 2;
+    border-radius: 12px; overflow: hidden; border: 3px solid #2b4c72;
+    box-shadow: inset 0 0 30px rgba(0,0,0,.5);
+    background: #0b4f7c;
+  }
+  canvas#pool { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+  .hint-bar {
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    font-size: .74rem; color: var(--mut);
+  }
+  .hint-bar strong { color: var(--txt); }
+
+  /* Phone Bezel (Exact LazyBoat V1 WebApp UI) */
+  .phone {
+    background: #071324; border: 3px solid #264063; border-radius: 28px;
+    padding: 14px; box-shadow: 0 18px 45px rgba(0,0,0,.55);
+    user-select: none; -webkit-user-select: none;
+  }
+  .phone-notch {
+    width: 90px; height: 6px; border-radius: 99px; background: #1c3250;
+    margin: 0 auto 10px;
+  }
+  .phone header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .phone h1 { font-size: 1.05rem; margin: 0; letter-spacing: .5px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); display: inline-block; }
+  .badge {
+    font-size: .72rem; padding: 4px 9px; border-radius: 999px;
+    background: #0f213a; border: 1px solid #1d3557; color: var(--accent); font-weight: 700;
+  }
+  .alerts { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; min-height: 4px; }
+  .pill { font-size: .68rem; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: var(--warn); color: #08121f; }
+  .pill.err { background: var(--err); color: #fff; }
+  .pill.ok  { background: var(--ok); color: #061820; }
+  .grid4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 9px; }
+  .pcard { background: #0f213a; border: 1px solid #1d3557; border-radius: 11px; padding: 8px 10px; }
+  .lbl { font-size: .66rem; color: var(--mut); text-transform: uppercase; letter-spacing: .4px; }
+  .val { font-size: .96rem; font-weight: 700; margin-top: 2px; }
+  .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 7px; }
+  .phone button {
+    border: 1px solid #1d3557; background: #0f213a; color: var(--txt);
+    border-radius: 9px; padding: 9px 4px; font-weight: 700; font-size: .72rem; cursor: pointer;
+  }
+  .phone button.active { background: var(--accent); color: #041524; border-color: var(--accent); }
+  .phone button.rad.active { background: #f77f00; border-color: #f77f00; color: #08121f; }
+  .phone button.stop { width: 100%; background: var(--err); border-color: var(--err); color: #fff; font-size: .88rem; padding: 10px; margin-bottom: 10px; }
+  .joy-wrap { display: flex; justify-content: center; margin: 6px 0 10px; }
+  #joyBase {
+    width: 186px; height: 186px; border-radius: 50%;
+    background: radial-gradient(circle, #152d4f 0%, #0b1a30 70%);
+    border: 2px solid #1d3557; position: relative; touch-action: none; cursor: grab;
+  }
+  #joyBase::before, #joyBase::after { content: ""; position: absolute; background: rgba(141,169,196,.18); }
+  #joyBase::before { left: 50%; top: 12px; bottom: 12px; width: 1px; }
+  #joyBase::after  { top: 50%; left: 12px; right: 12px; height: 1px; }
+  #joyKnob {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: linear-gradient(145deg, #48cae4, #0077b6);
+    border: 2px solid #caf0f8; position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%); box-shadow: 0 4px 16px rgba(0,180,216,.45);
+  }
+  .row { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-top: 7px; }
+  .profiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 5px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .bench { display: none; margin-top: 8px; }
+  .bench.show { display: block; }
+  .bench-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 7px; }
+  .log-box {
+    margin-top: 8px; background: #071324; border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 10px; font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: .72rem; color: #90e0ef; max-height: 92px; overflow-y: auto; line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+      <rect width="32" height="32" rx="8" fill="#0a192f"/>
+      <path d="M5 20L12 12H23L27 18L22 22H9L5 20Z" stroke="#00b4d8" stroke-width="2" fill="rgba(0,180,216,.2)"/>
+      <path d="M4 25C8 23 12 27 16 25C20 23 24 27 28 25" stroke="#48cae4" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <span>LAZYBOAT V1</span>
+    <span class="tag">SIMULADOR 2D + FIRMWARE REAL</span>
+  </div>
+
+  <div class="sim-bar">
+    <div class="sim-grp">
+      <label>Ondas</label>
+      <button class="sim-btn ok" id="w0" onclick="setWaves(0)">Calma</button>
+      <button class="sim-btn" id="w1" onclick="setWaves(1)">Marola</button>
+      <button class="sim-btn" id="w2" onclick="setWaves(2)">Agitada</button>
+    </div>
+
+    <div class="sim-grp">
+      <label>Injetar Falhas (FDIR)</label>
+      <button class="sim-btn" id="fML" onclick="toggleHwFault('ml')">Motor Esq</button>
+      <button class="sim-btn" id="fMR" onclick="toggleHwFault('mr')">Motor Dir</button>
+      <button class="sim-btn" id="fIMU" onclick="toggleHwFault('imu')">MPU6050</button>
+      <button class="sim-btn" id="fUS" onclick="toggleHwFault('us')">HC-SR04</button>
+    </div>
+
+    <div class="sim-grp">
+      <label>Bateria</label>
+      <input id="simBatSlider" type="range" min="0" max="100" value="85" style="width:76px" oninput="setSimBat(this.value)">
+      <button class="sim-btn warn" onclick="setSimBat(16)">16%</button>
+    </div>
+
+    <button class="sim-btn" onclick="spawnBallInFront()">+ Bola na Frente</button>
+    <button class="sim-btn" onclick="resetSim()">Resetar</button>
+  </div>
+</div>
+
+<div class="main">
+  <!-- PISCINA INTERATIVA -->
+  <div class="arena-wrap">
+    <div class="arena-head">
+      <span><strong>Piscina 6,0 m × 4,0 m</strong> — Escala real do Catamarã V1 (320 × 253 mm)</span>
+      <span id="simStats">Velocidade: 0,00 m/s | Yaw: 0°</span>
+    </div>
+    <div class="canvas-box">
+      <canvas id="pool" width="900" height="600"></canvas>
+    </div>
+    <div class="hint-bar">
+      <span><strong>Interagir na piscina:</strong> clique na água para lançar uma bola móvel ou arraste as bóias!</span>
+      <span><strong>Teclado (Manual):</strong> W/A/S/D ou Setas | Espaço = STOP</span>
+    </div>
+    <div class="log-box" id="logBox">[SIM] Piscina pronta. Escolha MANUAL, AUTO ECO ou RADICAL no celular ao lado!</div>
+  </div>
+
+  <!-- CONTROLE DO CELULAR (Mesma UI do ESP32-C3 WebApp!) -->
+  <div class="phone">
+    <div class="phone-notch"></div>
+    <header>
+      <h1><span class="dot"></span>LAZYBOAT V1</h1>
+      <span id="st" class="badge">Manual</span>
+    </header>
+
+    <div id="alerts" class="alerts"></div>
+
+    <div class="grid4">
+      <div class="pcard"><div class="lbl">Bateria 2S</div><div class="val" id="bat">85% (8.10V)</div></div>
+      <div class="pcard"><div class="lbl">Distancia</div><div class="val" id="dist">-- cm</div></div>
+      <div class="pcard"><div class="lbl">Inclinacao (P/R)</div><div class="val" id="imu">0° / 0°</div></div>
+      <div class="pcard"><div class="lbl">Motores (E/D)</div><div class="val" id="mot">0% / 0%</div></div>
+    </div>
+
+    <div class="modes">
+      <button id="m0" class="active" onclick="setMode(0)">MANUAL</button>
+      <button id="m1" onclick="setMode(1)">AUTO ECO</button>
+      <button id="m2" class="rad" onclick="setMode(2)">RADICAL</button>
+      <button id="m3" onclick="setMode(3)">BANCADA</button>
+    </div>
+    <button class="stop" onclick="sendStop()">PARAR TUDO (STOP)</button>
+
+    <div id="joySection">
+      <div class="joy-wrap">
+        <div id="joyBase"><div id="joyKnob"></div></div>
+      </div>
+
+      <div class="pcard">
+        <div class="lbl">Perfil de Eficiencia / Potencia</div>
+        <div class="profiles">
+          <button id="p0" onclick="setProf(0)">ECO 50%</button>
+          <button id="p1" class="active" onclick="setProf(1)">NORMAL 65%</button>
+          <button id="p2" onclick="setProf(2)">MAX 75%</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <span class="lbl">Estabilizador Ondas (MPU6050)</span>
+          <button id="stabBtn" class="active" style="padding:5px 11px" onclick="toggleStab()">LIGADO</button>
+        </div>
+        <div style="margin-top:9px">
+          <div class="row"><span class="lbl">Trim de Direcao (Esq / Dir)</span><span class="lbl" id="trimVal">0%</span></div>
+          <input id="trim" type="range" min="-25" max="25" value="0" oninput="setTrim(this.value)">
+        </div>
+      </div>
+    </div>
+
+    <div id="benchSection" class="pcard bench">
+      <div class="lbl">Modo Teste de Bancada (Segure para acionar)</div>
+      <div class="bench-grid">
+        <button onpointerdown="bench(1,0)" onpointerup="bench(0,0)" onpointerleave="bench(0,0)">Motor Esq FRENTE</button>
+        <button onpointerdown="bench(0,1)" onpointerup="bench(0,0)" onpointerleave="bench(0,0)">Motor Dir FRENTE</button>
+        <button onpointerdown="bench(-1,0)" onpointerup="bench(0,0)" onpointerleave="bench(0,0)">Motor Esq RE</button>
+        <button onpointerdown="bench(0,-1)" onpointerup="bench(0,0)" onpointerleave="bench(0,0)">Motor Dir RE</button>
+      </div>
+      <div class="lbl" style="margin-top:11px">Simulacao FDIR &amp; Calibracao</div>
+      <div class="bench-grid">
+        <button onclick="setManualFault(0)">Resetar (2 Motores)</button>
+        <button onclick="calibrateGyro()">Calibrar Giroscopio</button>
+        <button onclick="setManualFault(1)">Simular Esq Morto</button>
+        <button onclick="setManualFault(2)">Simular Dir Morto</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =============================================================================
+// 1. CONSTANTES (Espelho fiel de firmware/include/config.h!)
+// =============================================================================
+const POOL_W = 6.0;   // metros
+const POOL_H = 4.0;   // metros
+const PX_PER_M = 150; // 900x600 canvas -> 150 px/m
+
+const PWM_HARD_CAP = 0.75;
+const PROFILE_ECO  = 0.50;
+const PROFILE_NORM = 0.65;
+const PROFILE_MAX  = 0.75;
+const LOW_BATT_CAP = 0.45;
+const MOTOR_DEADBAND = 0.08;
+
+const BAT_VOLT_FULL    = 8.40;
+const BAT_VOLT_EMPTY   = 6.40;
+const BAT_VOLT_LOW_ECO = 6.80;
+const BAT_VOLT_ECO_EXIT = 7.05;
+
+const ROLL_WARN_DEG         = 10.0;
+const ROLL_SAFE_LIMIT_DEG   = 16.0;
+const PITCH_BOOST_DEG       = 5.0;
+const PITCH_BRAKE_DEG       = -5.0;
+const YAW_KP_STRAIGHT       = 0.022;
+const MOTOR_FAULT_YAW_DPS   = 52.0;
+const MOTOR_FAULT_HOLD_MS   = 1600;
+
+const RADICAL_INTERVAL_MS    = 15000; // 15s oculto da UI do celular!
+const AUTO_WALL_SLOW_CM      = 130.0; // Desacelera longe da borda
+const AUTO_WALL_AVOID_CM     = 95.0;  // Busca campo aberto bem antes da borda!
+const AUTO_WALL_BACKUP_CM    = 35.0;
+const AUTO_OPEN_WATER_CM     = 210.0; // Corredor amplo em direcao ao meio da piscina
+const AUTO_EMERG_CLOSING_CMS = 85.0;
+const AUTO_STUNT_CLEAR_CM    = 110.0;
+const AUTO_STUNT_ABORT_CM    = 65.0;
+
+// =============================================================================
+// 2. ESTADO DO SIMULADOR (Fisica 2D + Obstaculos + Falhas Injetadas)
+// =============================================================================
+const canvas = document.getElementById('pool');
+const ctx = canvas.getContext('2d');
+
+let simTimeMs = 0;
+let waveLevel = 0; // 0=Calma, 1=Marola, 2=Agitada
+const hwFault = { mlDead: false, mrDead: false, imuDead: false, usDead: false };
+
+const boat = {
+  x: 1.6, y: 2.0,           // posicao (m)
+  vx: 0, vy: 0,             // velocidade global (m/s)
+  angle: 0,                 // rad (0 = direita/+X, + = sentido horario na tela)
+  omega: 0,                 // rad/s
+  cmdL: 0, cmdR: 0,         // PWM comandado [-0.75..0.75]
+  actualL: 0, actualR: 0,   // empuxo real (0 se motor quebrado!)
+  propPhase: 0,
+  trail: [],
+  wakes: []
+};
+
+let obstacles = [];
+let dragObs = null;
+
+function initObstacles() {
+  obstacles = [
+    { x: 4.1, y: 1.4, vx: 0.03, vy: 0.02, r: 0.19, color: '#ff595e', label: 'Boia' },
+    { x: 3.1, y: 3.0, vx: -0.02, vy: -0.03, r: 0.16, color: '#ffca3a', label: 'Bola' }
+  ];
+}
+
+// =============================================================================
+// 3. ESTADO DO FIRMWARE (Espelho de types.h, sensors.cpp, motors.cpp, navigator.cpp)
+// =============================================================================
+const ctrl = {
+  throttle: 0, steering: 0, trim: 0,
+  stabilizerOn: true, profile: 1, mode: 0,
+  benchLeft: 0, benchRight: 0
+};
+
+const faults = {
+  imuOffline: false, usOffline: false,
+  lowBattEco: false, critBattCutoff: false,
+  failsafeActive: false, rollProtection: false,
+  waveAdapt: 0,
+  motorFault: 0 // 0=OK, 1=LEFT_DEAD, 2=RIGHT_DEAD
+};
+
+const sens = {
+  batteryVoltage: 8.10, batteryPct: 85,
+  pitchDeg: 0, rollDeg: 0, yawDeg: 0, yawRateDps: 0, imuValid: true,
+  distanceCm: 200, closingRateCms: 0, usValid: true,
+  rayHitX: 0, rayHitY: 0, rayDistM: 2.0
+};
+
+const nav = {
+  state: 'MAP_POOL',
+  poolMapped: false,
+  mapSectors: [150, 150, 150, 150, 150, 150, 150, 150],
+  estPoolWcm: 400,
+  estPoolHcm: 300,
+  estCenterX: null,
+  estCenterY: null,
+  patternLegMs: 1300,
+  returnCenterUntilMs: 0,
+  pattern: 0, // 0=RETO, 1=ZIGZAG, 2=QUADRADO, 3=CIRCUITO
+  legStartMs: 0,
+  legIndex: 0,
+  squareTurning: false,
+  patternBaseYaw: 0,
+  stateStartMs: 0,
+  targetYawDeg: 0,
+  startYawDeg: 0,
+  turnDir: 1,
+  bestOpenYawDeg: 0,
+  bestOpenDistCm: 0,
+  headingLocked: false,
+  lastStuntEndMs: 0,
+  activeStunt: 0,
+  stuntCursor: 0,
+  motorAnomalyMs: 0,
+  motorAnomalySign: 0,
+  manualFaultLock: false,
+  statusText: 'Manual'
+};
+
+let prevUsCm = 200;
+let lastUsMs = 0;
+
+function addLog(msg) {
+  const box = document.getElementById('logBox');
+  const t = (simTimeMs / 1000).toFixed(1).padStart(5, ' ');
+  box.innerHTML = `[${t}s] ${msg}<br>` + box.innerHTML.split('<br>').slice(0, 14).join('<br>');
+}
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// =============================================================================
+// 4. RAYCAST ULTRASSONICO HC-SR04 (Cone de 15 deg na proa do catamara)
+// =============================================================================
+function castSingleRay(ox, oy, ang, maxM) {
+  const dx = Math.cos(ang), dy = Math.sin(ang);
+  let best = maxM;
+
+  // Paredes da piscina (margem 0.04m)
+  if (dx > 1e-5)  best = Math.min(best, (POOL_W - 0.04 - ox) / dx);
+  if (dx < -1e-5) best = Math.min(best, (0.04 - ox) / dx);
+  if (dy > 1e-5)  best = Math.min(best, (POOL_H - 0.04 - oy) / dy);
+  if (dy < -1e-5) best = Math.min(best, (0.04 - oy) / dy);
+
+  // Obstaculos circulares (bolas/boias)
+  for (const o of obstacles) {
+    const fx = ox - o.x, fy = oy - o.y;
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - o.r * o.r;
+    const disc = b * b - 4 * c;
+    if (disc >= 0) {
+      const t = (-b - Math.sqrt(disc)) / 2;
+      if (t > 0.02 && t < best) best = t;
+    }
+  }
+  return Math.max(0.02, best);
+}
+
+function updateSensors(dtSec) {
+  // 1) Bateria (drena suavemente proporcional aos motores)
+  const powerDraw = (Math.abs(boat.cmdL) + Math.abs(boat.cmdR)) * 0.0022;
+  sens.batteryVoltage = Math.max(6.20, sens.batteryVoltage - powerDraw * dtSec);
+  sens.batteryPct = Math.round(clamp((sens.batteryVoltage - BAT_VOLT_EMPTY) / (BAT_VOLT_FULL - BAT_VOLT_EMPTY) * 100, 0, 100));
+  document.getElementById('simBatSlider').value = sens.batteryPct;
+
+  if (!faults.lowBattEco && sens.batteryVoltage <= BAT_VOLT_LOW_ECO) {
+    faults.lowBattEco = true;
+    addLog('BAT < 20% -> Ativando MODO ECO automatico (velocidade reduzida, radicais pausados)!');
+  } else if (faults.lowBattEco && sens.batteryVoltage >= BAT_VOLT_ECO_EXIT) {
+    faults.lowBattEco = false;
+  }
+  faults.critBattCutoff = (sens.batteryVoltage <= BAT_VOLT_EMPTY + 0.01);
+
+  // 2) IMU (MPU6050) + Ondas reais viajando pela piscina (direcao diagonal)
+  // Calcula a inclinacao fisica real da superficie da agua sob o barco!
+  const t = simTimeMs / 1000;
+  const waveK = 2.6; // rad/m (comprimento de onda ~2.4m)
+  const wavePhase = (boat.x * 0.85 + boat.y * 0.52) * waveK - t * (waveLevel === 2 ? 3.8 : 2.5);
+  const waveSlope = Math.cos(wavePhase) * (waveLevel === 0 ? 0.02 : (waveLevel === 1 ? 0.19 : 0.34));
+  // Projeta a inclinacao da onda no eixo frontal (pitch) e lateral (roll) do barco!
+  const waveDirX = 0.85, waveDirY = 0.52;
+  const cosA = Math.cos(boat.angle), sinA = Math.sin(boat.angle);
+  const slopeFwd = waveSlope * (waveDirX * cosA + waveDirY * sinA);
+  const slopeLat = waveSlope * (-waveDirX * sinA + waveDirY * cosA);
+  const truePitchDeg = slopeFwd * 48.0 + (boat.actualL + boat.actualR) * 2.5;
+  const trueRollDeg  = slopeLat * 48.0 + clamp(boat.omega * Math.hypot(boat.vx, boat.vy) * 9.0, -16, 16);
+
+  if (hwFault.imuDead) {
+    if (!faults.imuOffline) addLog('FDIR: MPU6050 offline -> ativando modo degradado por tempo!');
+    sens.imuValid = false;
+    faults.imuOffline = true;
+  } else {
+    if (faults.imuOffline) addLog('FDIR: MPU6050 voltou online!');
+    sens.imuValid = true;
+    faults.imuOffline = false;
+    sens.pitchDeg   = truePitchDeg;
+    sens.rollDeg    = trueRollDeg;
+    sens.yawRateDps = boat.omega * 57.29578;
+    sens.yawDeg    += sens.yawRateDps * dtSec;
+  }
+
+  // 3) Ultrassonico HC-SR04 (~16 Hz, cone 15 graus com 5 raios -> menor retorno)
+  if (simTimeMs - lastUsMs >= 60) {
+    const usDt = Math.max(0.02, (simTimeMs - lastUsMs) / 1000);
+    lastUsMs = simTimeMs;
+
+    if (hwFault.usDead) {
+      if (!faults.usOffline) addLog('FDIR: HC-SR04 offline -> Autonomo em Patrulha Segura!');
+      sens.usValid = false;
+      faults.usOffline = true;
+    } else {
+      if (faults.usOffline) addLog('FDIR: HC-SR04 voltou online!');
+      sens.usValid = true;
+      faults.usOffline = false;
+
+      const bowX = boat.x + Math.cos(boat.angle) * 0.14;
+      const bowY = boat.y + Math.sin(boat.angle) * 0.14;
+      let minM = 3.5;
+      let hitAng = boat.angle;
+      for (const deg of [-7.5, -3.5, 0, 3.5, 7.5]) {
+        const a = boat.angle + deg * Math.PI / 180;
+        const d = castSingleRay(bowX, bowY, a, 3.5);
+        if (d < minM) { minM = d; hitAng = a; }
+      }
+      const cm = minM * 100;
+      const instRate = (prevUsCm - cm) / usDt;
+      sens.closingRateCms = 0.6 * sens.closingRateCms + 0.4 * instRate;
+      prevUsCm = cm;
+      sens.distanceCm = cm;
+      sens.rayDistM = minM;
+      sens.rayHitX = bowX + Math.cos(hitAng) * minM;
+      sens.rayHitY = bowY + Math.sin(hitAng) * minM;
+    }
+  }
+}
+
+// =============================================================================
+// 5. CONTROLADOR DE MOTORES + OPERACAO MONOMOTOR (Espelho de motors.cpp)
+// =============================================================================
+function driveRaw(l, r) {
+  l = clamp(l, -PWM_HARD_CAP, PWM_HARD_CAP);
+  r = clamp(r, -PWM_HARD_CAP, PWM_HARD_CAP);
+  if (Math.abs(l) < MOTOR_DEADBAND) l = 0;
+  if (Math.abs(r) < MOTOR_DEADBAND) r = 0;
+  boat.cmdL = l;
+  boat.cmdR = r;
+  boat.actualL = hwFault.mlDead ? 0 : l;
+  boat.actualR = hwFault.mrDead ? 0 : r;
+}
+
+function driveMotors(leftCmd, rightCmd, maxScale, faultState) {
+  maxScale = clamp(maxScale, 0, PWM_HARD_CAP);
+  if (faultState === 0) {
+    driveRaw(clamp(leftCmd, -1, 1) * maxScale, clamp(rightCmd, -1, 1) * maxScale);
+    return;
+  }
+  // Operacao Monomotor (Remada Pulsada com Reverso)
+  const desiredThrottle = clamp((leftCmd + rightCmd) * 0.5, -1, 1);
+  const desiredSteer    = clamp((leftCmd - rightCmd) * 0.5, -1, 1);
+  const fwdSteerSign    = (faultState === 1) ? -1.0 : +1.0;
+
+  let singleCmd = 0;
+  if (Math.abs(desiredThrottle) < 0.12 && Math.abs(desiredSteer) < 0.12) {
+    singleCmd = 0;
+  } else if (Math.abs(desiredSteer) > 0.30) {
+    singleCmd = (desiredSteer * fwdSteerSign > 0) ? Math.abs(desiredSteer) : -Math.abs(desiredSteer);
+  } else {
+    const phase = simTimeMs % 700;
+    const mag = Math.max(0.45, Math.abs(desiredThrottle));
+    if (desiredThrottle >= 0) singleCmd = (phase < 480) ? mag : (-mag * 0.65);
+    else                      singleCmd = (phase < 480) ? -mag : (mag * 0.65);
+  }
+  const scaled = clamp(singleCmd, -1, 1) * maxScale;
+  if (faultState === 1) driveRaw(0, scaled);
+  else                  driveRaw(scaled, 0);
+}
+
+// =============================================================================
+// 6. NAVEGADOR AUTONOMO + FDIR (Espelho de navigator.cpp)
+// =============================================================================
+function resetNav() {
+  nav.state = 'MAP_POOL';
+  nav.poolMapped = false;
+  nav.mapSectors = [150, 150, 150, 150, 150, 150, 150, 150];
+  nav.estCenterX = null;
+  nav.estCenterY = null;
+  nav.stateStartMs = simTimeMs;
+  nav.targetYawDeg = sens.yawDeg;
+  nav.startYawDeg = sens.yawDeg;
+  nav.patternBaseYaw = sens.yawDeg;
+  nav.headingLocked = false;
+  nav.activeStunt = 0;
+  nav.lastStuntEndMs = simTimeMs;
+  nav.motorAnomalyMs = 0;
+  nav.returnCenterUntilMs = 0;
+  nav.pattern = 0;
+  nav.legStartMs = simTimeMs;
+  nav.legIndex = 0;
+  nav.squareTurning = false;
+}
+
+function pickNextPattern() {
+  const names = ['Reto no Meio', 'Zig-Zag', 'Quadrado 90°', 'Circuito Suave'];
+  let next = Math.floor(Math.random() * 4);
+  if (next === nav.pattern) next = (next + 1) % 4;
+  nav.pattern = next;
+  nav.legStartMs = simTimeMs;
+  nav.legIndex = 0;
+  nav.squareTurning = false;
+  nav.patternBaseYaw = sens.yawDeg;
+  nav.targetYawDeg = sens.yawDeg;
+  nav.turnDir = Math.random() < 0.5 ? 1 : -1;
+  addLog(`Novo padrao no centro: ${names[nav.pattern]}!`);
+}
+
+function effectiveMaxScale() {
+  let cap = ctrl.profile === 0 ? PROFILE_ECO : (ctrl.profile === 2 ? PROFILE_MAX : PROFILE_NORM);
+  if (faults.lowBattEco && cap > LOW_BATT_CAP) cap = LOW_BATT_CAP;
+  return clamp(cap, 0, PWM_HARD_CAP);
+}
+
+function applyWaveRollLimit(thr) {
+  faults.rollProtection = false;
+  faults.waveAdapt = 0;
+  if (faults.imuOffline || !sens.imuValid) return thr;
+  const ar = Math.abs(sens.rollDeg);
+
+  // 1) Protecao lateral contra inclinacao forte (roll)
+  if (ar >= ROLL_SAFE_LIMIT_DEG) {
+    faults.rollProtection = true;
+    faults.waveAdapt = -1;
+    return thr * 0.55;
+  }
+  if (ar >= ROLL_WARN_DEG) {
+    faults.rollProtection = true;
+    faults.waveAdapt = -1;
+    const k = (ar - ROLL_WARN_DEG) / (ROLL_SAFE_LIMIT_DEG - ROLL_WARN_DEG);
+    return thr * (1.0 - 0.35 * k);
+  }
+
+  // 2) Adaptacao bidirecional a ondas frontais (Pitch):
+  //    Subindo onda (pitch >= +5 deg): BOOST (+10% a +32%)!
+  //    Descendo onda (pitch <= -5 deg): REDUZ (-12% a -35%)!
+  if (thr > 0.20) {
+    if (sens.pitchDeg >= PITCH_BOOST_DEG && !faults.lowBattEco) {
+      const boost = clamp(1.0 + (sens.pitchDeg - PITCH_BOOST_DEG) * 0.035, 1.08, 1.32);
+      faults.waveAdapt = +1;
+      return clamp(thr * boost, -1, 1);
+    }
+    if (sens.pitchDeg <= PITCH_BRAKE_DEG) {
+      const cut = clamp(1.0 - (Math.abs(sens.pitchDeg) - Math.abs(PITCH_BRAKE_DEG)) * 0.035, 0.65, 0.88);
+      faults.waveAdapt = -1;
+      return thr * cut;
+    }
+  }
+  return thr;
+}
+
+function checkMotorFaultFDIR(cmdL, cmdR) {
+  if (nav.manualFaultLock || faults.motorFault !== 0 || faults.imuOffline || !sens.imuValid) {
+    nav.motorAnomalyMs = 0;
+    return;
+  }
+  const straight = (cmdL > 0.35 && cmdR > 0.35 && Math.abs(cmdL - cmdR) < 0.18);
+  if (straight && Math.abs(sens.yawRateDps) > MOTOR_FAULT_YAW_DPS) {
+    const sign = sens.yawRateDps > 0 ? 1 : -1;
+    if (nav.motorAnomalyMs === 0 || sign !== nav.motorAnomalySign) {
+      nav.motorAnomalyMs = simTimeMs;
+      nav.motorAnomalySign = sign;
+    } else if (simTimeMs - nav.motorAnomalyMs >= MOTOR_FAULT_HOLD_MS) {
+      faults.motorFault = (sign > 0) ? 2 : 1;
+      addLog(`FDIR AUTO: Detectado ${faults.motorFault === 1 ? 'MOTOR ESQ' : 'MOTOR DIR'} parado! Ativando modo 1 motor.`);
+      nav.motorAnomalyMs = 0;
+    }
+  } else {
+    nav.motorAnomalyMs = 0;
+  }
+}
+
+function startStunt() {
+  const seq = [1, 2, 3, 4];
+  const names = ['', 'Piao 360', 'Cavalo-de-Pau 180', 'Slalom S-Drift', 'Launch Control'];
+  nav.activeStunt = seq[nav.stuntCursor % 4];
+  nav.stuntCursor = (nav.stuntCursor + 1) % 4;
+  nav.state = 'STUNT';
+  nav.stateStartMs = simTimeMs;
+  nav.startYawDeg = sens.yawDeg;
+  nav.targetYawDeg = sens.yawDeg;
+  nav.turnDir = (nav.stuntCursor % 2 === 0) ? 1 : -1;
+  addLog(`RADICAL (ciclo 15s): Executando ${names[nav.activeStunt]}!`);
+}
+
+function updateNavigator() {
+  if (faults.critBattCutoff) {
+    driveRaw(0, 0);
+    nav.statusText = 'BATERIA CRITICA';
+    return;
+  }
+  if (ctrl.mode === 3) {
+    nav.activeStunt = 0;
+    nav.statusText = 'Modo Bancada';
+    driveRaw(ctrl.benchLeft * PROFILE_ECO, ctrl.benchRight * PROFILE_ECO);
+    return;
+  }
+
+  // MANUAL
+  if (ctrl.mode === 0) {
+    nav.activeStunt = 0;
+    let thr = ctrl.throttle;
+    let str = ctrl.steering;
+
+    if (ctrl.stabilizerOn && !faults.imuOffline && sens.imuValid && faults.motorFault === 0) {
+      thr = applyWaveRollLimit(thr);
+      if (Math.abs(thr) > 0.20 && Math.abs(str) < 0.08) {
+        if (!nav.headingLocked) { nav.targetYawDeg = sens.yawDeg; nav.headingLocked = true; }
+        str += clamp((nav.targetYawDeg - sens.yawDeg) * YAW_KP_STRAIGHT, -0.25, 0.25);
+      } else {
+        nav.headingLocked = false;
+      }
+    } else {
+      nav.headingLocked = false;
+      faults.rollProtection = false;
+    }
+
+    const l = clamp(thr + str + ctrl.trim, -1, 1);
+    const r = clamp(thr - str - ctrl.trim, -1, 1);
+    checkMotorFaultFDIR(l, r);
+    driveMotors(l, r, effectiveMaxScale(), faults.motorFault);
+
+    if (faults.lowBattEco)            nav.statusText = 'Manual (ECO <20%)';
+    else if (faults.motorFault !== 0) nav.statusText = 'Manual (1 Motor)';
+    else if (faults.rollProtection)   nav.statusText = 'Manual (Estab. Onda)';
+    else                              nav.statusText = 'Manual';
+    return;
+  }
+
+  // AUTONOMO (ECO ou RADICAL)
+  const radical = (ctrl.mode === 2);
+  const hasImu = (!faults.imuOffline && sens.imuValid);
+  const hasUs  = (!faults.usOffline  && sens.usValid);
+  const dt = simTimeMs - nav.stateStartMs;
+
+  if (!hasUs) {
+    nav.activeStunt = 0;
+    nav.statusText = 'Auto Seguro (Sem US!)';
+    driveMotors(0.60, 0.42, 0.35, faults.motorFault);
+    return;
+  }
+
+  const suddenObj = (sens.distanceCm < 75 && sens.closingRateCms > AUTO_EMERG_CLOSING_CMS);
+  const tooClose  = (sens.distanceCm < AUTO_WALL_BACKUP_CM);
+  const wallAhead = (sens.distanceCm < AUTO_WALL_AVOID_CM);
+
+  if (nav.state === 'STUNT' && (sens.distanceCm < AUTO_STUNT_ABORT_CM || suddenObj)) {
+    addLog('AUTO: Obstaculo surgiu na manobra! Abortando p/ evasao!');
+    nav.activeStunt = 0;
+    nav.state = 'BACKUP';
+    nav.stateStartMs = simTimeMs;
+    nav.startYawDeg = sens.yawDeg;
+  }
+
+  let outL = 0, outR = 0;
+
+  if (nav.state === 'MAP_POOL' && (!hasImu || faults.motorFault !== 0)) {
+    nav.poolMapped = true;
+    nav.state = 'CRUISE';
+    pickNextPattern();
+  }
+
+  if (nav.state === 'MAP_POOL') {
+    nav.statusText = 'Mapeando Piscina 360°';
+    outL = 0.72; outR = -0.72;
+    const swept = Math.abs(sens.yawDeg - nav.startYawDeg);
+    const sec = Math.floor(((swept + 22.5) % 360) / 45);
+    if (sec >= 0 && sec < 8) {
+      if (sens.distanceCm > nav.mapSectors[sec] || swept < 45) nav.mapSectors[sec] = sens.distanceCm;
+    }
+    if (swept >= 352 || dt >= 3200) {
+      nav.poolMapped = true;
+      nav.estPoolWcm = nav.mapSectors[0] + nav.mapSectors[4] + 32;
+      nav.estPoolHcm = nav.mapSectors[2] + nav.mapSectors[6] + 32;
+      const minDim = Math.min(nav.estPoolWcm, nav.estPoolHcm);
+      nav.patternLegMs = clamp(minDim * 4.5, 950, 1900);
+
+      const dxC = (nav.mapSectors[0] - nav.mapSectors[4]) * 0.5;
+      const dyC = (nav.mapSectors[2] - nav.mapSectors[6]) * 0.5;
+      const distToCenter = Math.hypot(dxC, dyC);
+
+      // Posicao visual estimada do centro na piscina (apenas p/ desenhar a mira + no simulador!)
+      const a0 = boat.angle;
+      nav.estCenterX = clamp(boat.x + (dxC * Math.cos(a0) - dyC * Math.sin(a0)) / 100, 0.4, POOL_W - 0.4);
+      nav.estCenterY = clamp(boat.y + (dxC * Math.sin(a0) + dyC * Math.cos(a0)) / 100, 0.4, POOL_H - 0.4);
+
+      if (distToCenter > 45) {
+        const relAngDeg = Math.atan2(dyC, dxC) * 57.29578;
+        nav.targetYawDeg = nav.startYawDeg + relAngDeg;
+        nav.returnCenterUntilMs = simTimeMs + clamp(distToCenter * 12, 900, 2200);
+        nav.state = 'SEEK_ALIGN'; nav.stateStartMs = simTimeMs;
+      } else {
+        let bestSec = 0;
+        for (let i = 1; i < 8; i++) if (nav.mapSectors[i] > nav.mapSectors[bestSec]) bestSec = i;
+        nav.targetYawDeg = nav.startYawDeg + bestSec * 45;
+        nav.returnCenterUntilMs = simTimeMs + 800;
+        nav.state = 'SEEK_ALIGN'; nav.stateStartMs = simTimeMs;
+      }
+      addLog(`MAPA 360°: Piscina ~${(nav.estPoolWcm/100).toFixed(1)}m x ${(nav.estPoolHcm/100).toFixed(1)}m | Indo ao centro (${Math.round(distToCenter)} cm)!`);
+    }
+  } else if (nav.state === 'CRUISE') {
+    if (tooClose || suddenObj) {
+      if (suddenObj) addLog(`EVASAO RAPIDA! Objeto entrando a ${Math.round(sens.closingRateCms)} cm/s`);
+      nav.state = 'BACKUP'; nav.stateStartMs = simTimeMs; nav.startYawDeg = sens.yawDeg;
+      nav.bestOpenDistCm = 0; nav.bestOpenYawDeg = sens.yawDeg;
+      nav.statusText = suddenObj ? 'Evasao Rapida!' : 'Freando (Borda)';
+    } else if (wallAhead) {
+      nav.state = 'SEEK_SWEEP'; nav.stateStartMs = simTimeMs; nav.startYawDeg = sens.yawDeg;
+      nav.bestOpenDistCm = 0; nav.bestOpenYawDeg = sens.yawDeg;
+      nav.turnDir = -nav.turnDir;
+      nav.statusText = 'Buscando Campo Livre';
+      addLog('Borda detectada (<95 cm) -> varrendo para voltar ao meio!');
+    } else if (radical && !faults.lowBattEco &&
+               (simTimeMs - nav.lastStuntEndMs >= RADICAL_INTERVAL_MS) &&
+               sens.distanceCm >= AUTO_STUNT_CLEAR_CM) {
+      startStunt();
+    } else {
+      let baseThr = radical ? 0.76 : 0.64;
+      if (sens.distanceCm < AUTO_WALL_SLOW_CM) baseThr *= 0.65;
+      baseThr = applyWaveRollLimit(baseThr);
+
+      if (simTimeMs < nav.returnCenterUntilMs) {
+        const corr = (hasImu && faults.motorFault === 0) ? clamp((nav.targetYawDeg - sens.yawDeg) * YAW_KP_STRAIGHT, -0.28, 0.28) : 0;
+        outL = clamp(baseThr + corr + ctrl.trim, -1, 1);
+        outR = clamp(baseThr - corr - ctrl.trim, -1, 1);
+        nav.statusText = 'Centralizando';
+        if (simTimeMs + 40 >= nav.returnCenterUntilMs) pickNextPattern();
+      } else {
+        const legDt = simTimeMs - nav.legStartMs;
+        let steerBias = 0;
+        let turningInPlace = false;
+
+        if (nav.pattern === 0) {
+          nav.statusText = radical ? 'Radical: Reto Centro' : 'ECO: Reto Centro';
+          if (legDt >= nav.patternLegMs * 2) pickNextPattern();
+        } else if (nav.pattern === 1) {
+          nav.statusText = radical ? 'Radical: Zig-Zag' : 'ECO: Zig-Zag';
+          const zigAng = (nav.legIndex % 2 === 0) ? 38 : -38;
+          nav.targetYawDeg = nav.patternBaseYaw + zigAng;
+          if (!hasImu) steerBias = (nav.legIndex % 2 === 0) ? 0.22 : -0.22;
+          if (legDt >= nav.patternLegMs) {
+            nav.legStartMs = simTimeMs; nav.legIndex++;
+            if (nav.legIndex >= 4) pickNextPattern();
+          }
+        } else if (nav.pattern === 2) {
+          nav.statusText = radical ? 'Radical: Quadrado' : 'ECO: Quadrado';
+          if (!nav.squareTurning) {
+            if (legDt >= nav.patternLegMs) {
+              nav.squareTurning = true; nav.legStartMs = simTimeMs;
+              nav.targetYawDeg += 90 * nav.turnDir;
+            }
+          } else {
+            const err = nav.targetYawDeg - sens.yawDeg;
+            const turnDone = hasImu ? (Math.abs(err) <= 10 || legDt >= 1100) : (legDt >= 620);
+            if (turnDone) {
+              nav.squareTurning = false; nav.legStartMs = simTimeMs; nav.legIndex++;
+              if (nav.legIndex >= 4) pickNextPattern();
+            } else {
+              const d = hasImu ? (err > 0 ? 1 : -1) : nav.turnDir;
+              outL = 0.72 * d; outR = -0.72 * d;
+              turningInPlace = true;
+            }
+          }
+        } else {
+          nav.statusText = radical ? 'Radical: Circuito' : 'ECO: Circuito';
+          steerBias = 0.22 * nav.turnDir;
+          nav.targetYawDeg = sens.yawDeg;
+          if (legDt >= nav.patternLegMs * 3) pickNextPattern();
+        }
+
+        if (!turningInPlace) {
+          let corr = steerBias;
+          if (hasImu && faults.motorFault === 0 && nav.pattern !== 3) {
+            corr += clamp((nav.targetYawDeg - sens.yawDeg) * YAW_KP_STRAIGHT, -0.32, 0.32);
+          }
+          outL = clamp(baseThr + corr + ctrl.trim, -1, 1);
+          outR = clamp(baseThr - corr - ctrl.trim, -1, 1);
+        }
+        if (faults.lowBattEco)            nav.statusText = 'Auto ECO (Bat <20%)';
+        else if (faults.motorFault !== 0) nav.statusText = 'Auto (1 Motor)';
+      }
+    }
+  } else if (nav.state === 'BACKUP') {
+    nav.statusText = 'Evasao: Re!';
+    outL = -0.80; outR = -0.80;
+    if (dt >= 400) {
+      nav.state = 'SEEK_SWEEP'; nav.stateStartMs = simTimeMs; nav.startYawDeg = sens.yawDeg;
+      nav.bestOpenDistCm = 0; nav.bestOpenYawDeg = sens.yawDeg;
+      nav.turnDir = -nav.turnDir;
+    }
+  } else if (nav.state === 'SEEK_SWEEP') {
+    nav.statusText = 'Buscando Campo Livre';
+    outL = 0.76 * nav.turnDir; outR = -0.76 * nav.turnDir;
+    const sweptDeg = Math.abs(sens.yawDeg - nav.startYawDeg);
+
+    if (hasImu && faults.motorFault === 0) {
+      if (sweptDeg >= 65 && sens.distanceCm > nav.bestOpenDistCm) {
+        nav.bestOpenDistCm = sens.distanceCm;
+        nav.bestOpenYawDeg = sens.yawDeg;
+      }
+      const hugeOpenFound = (sweptDeg >= 95 && sens.distanceCm >= AUTO_OPEN_WATER_CM);
+      const fullSweepDone = (sweptDeg >= 215 || dt >= 1900);
+      if (hugeOpenFound) {
+        addLog(`Campo amplo (${Math.round(sens.distanceCm)} cm)! Voltando ao meio!`);
+        nav.state = 'CRUISE'; nav.stateStartMs = simTimeMs; nav.targetYawDeg = sens.yawDeg;
+        nav.returnCenterUntilMs = simTimeMs + 1200;
+      } else if (fullSweepDone) {
+        nav.state = 'SEEK_ALIGN'; nav.stateStartMs = simTimeMs;
+        nav.targetYawDeg = (nav.bestOpenDistCm > 40) ? nav.bestOpenYawDeg : (nav.startYawDeg + 150 * nav.turnDir);
+        nav.returnCenterUntilMs = simTimeMs + 1300;
+        addLog(`Melhor campo aberto: ${Math.round(nav.bestOpenDistCm)} cm -> alinhando!`);
+      }
+    } else {
+      if ((dt >= 550 && sens.distanceCm >= 180) || dt >= 1350) {
+        nav.state = 'CRUISE'; nav.stateStartMs = simTimeMs; nav.targetYawDeg = sens.yawDeg;
+        nav.returnCenterUntilMs = simTimeMs + 1100;
+      }
+    }
+  } else if (nav.state === 'SEEK_ALIGN') {
+    nav.statusText = 'Indo p/ Centro Livre';
+    const err = nav.targetYawDeg - sens.yawDeg;
+    if (Math.abs(err) <= 10 || dt >= 1500) {
+      nav.state = 'CRUISE'; nav.stateStartMs = simTimeMs; nav.targetYawDeg = sens.yawDeg;
+      if (simTimeMs >= nav.returnCenterUntilMs) pickNextPattern();
+    } else {
+      const dir = err > 0 ? 1 : -1;
+      outL = 0.74 * dir; outR = -0.74 * dir;
+    }
+  } else if (nav.state === 'STUNT') {
+    if (faults.motorFault !== 0) {
+      if (nav.activeStunt <= 2) {
+        nav.statusText = 'Radical 1M: Piao!';
+        outL = 0.90; outR = -0.90;
+        if (dt > 1800) { nav.state = 'CRUISE'; nav.activeStunt = 0; nav.lastStuntEndMs = simTimeMs; }
+      } else {
+        nav.statusText = 'Radical 1M: Snap!';
+        if (dt < 550) { outL = 0.90; outR = -0.90; }
+        else if (dt < 1100) { outL = -0.90; outR = 0.90; }
+        else { nav.state = 'CRUISE'; nav.activeStunt = 0; nav.lastStuntEndMs = simTimeMs; }
+      }
+    } else if (nav.activeStunt === 1) {
+      nav.statusText = 'Radical: Piao 360';
+      outL = 0.95 * nav.turnDir; outR = -0.95 * nav.turnDir;
+      const done = hasImu ? (Math.abs(sens.yawDeg - nav.startYawDeg) >= 345 || dt > 3200) : (dt > 1550);
+      if (done) { nav.state = 'CRUISE'; nav.activeStunt = 0; nav.lastStuntEndMs = simTimeMs; nav.targetYawDeg = sens.yawDeg; }
+    } else if (nav.activeStunt === 2) {
+      nav.statusText = 'Radical: Cavalo-de-Pau';
+      if (dt < 300) { outL = 0.95; outR = 0.95; }
+      else {
+        outL = nav.turnDir > 0 ? 0.95 : -0.85;
+        outR = nav.turnDir > 0 ? -0.85 : 0.95;
+        const done = hasImu ? (Math.abs(sens.yawDeg - nav.startYawDeg) >= 170 || dt > 2200) : (dt > 1150);
+        if (done) { nav.state = 'CRUISE'; nav.activeStunt = 0; nav.lastStuntEndMs = simTimeMs; nav.targetYawDeg = sens.yawDeg; }
+      }
+    } else if (nav.activeStunt === 3) {
+      nav.statusText = 'Radical: Slalom Drift';
+      if (dt < 550)       { outL = 0.95; outR = 0.25; }
+      else if (dt < 1100) { outL = 0.25; outR = 0.95; }
+      else if (dt < 1650) { outL = 0.95; outR = 0.25; }
+      else if (dt < 2150) { outL = 0.25; outR = 0.95; }
+      else { nav.state = 'CRUISE'; nav.activeStunt = 0; nav.lastStuntEndMs = simTimeMs; nav.targetYawDeg = sens.yawDeg; }
+    } else if (nav.activeStunt === 4) {
+      nav.statusText = 'Radical: Launch!';
+      if (dt < 320) { outL = 0; outR = 0; }
+      else if (dt < 1700) {
+        const corr = hasImu ? clamp((nav.targetYawDeg - sens.yawDeg) * YAW_KP_STRAIGHT, -0.25, 0.25) : 0;
+        outL = clamp(0.98 + corr, 0, 1); outR = clamp(0.98 - corr, 0, 1);
+      } else { nav.state = 'CRUISE'; nav.activeStunt = 0; nav.lastStuntEndMs = simTimeMs; nav.targetYawDeg = sens.yawDeg; }
+    }
+  }
+
+  checkMotorFaultFDIR(outL, outR);
+  let cap = radical ? PROFILE_MAX : PROFILE_ECO;
+  if (faults.lowBattEco && cap > LOW_BATT_CAP) cap = LOW_BATT_CAP;
+  driveMotors(outL, outR, cap, faults.motorFault);
+}
+
+// =============================================================================
+// 7. FISICA HIDRODINAMICA 2D DO CATAMARA AEROBARCO
+// =============================================================================
+function stepPhysics(dt) {
+  const cosA = Math.cos(boat.angle), sinA = Math.sin(boat.angle);
+  const vFwd =  boat.vx * cosA + boat.vy * sinA;
+  const vLat = -boat.vx * sinA + boat.vy * cosA;
+
+  // Empuxo aereo + forca real das ondas (freia subindo a crista, empurra de lado e gera guinada!)
+  const t = simTimeMs / 1000;
+  const waveK = 2.6;
+  const wavePhase = (boat.x * 0.85 + boat.y * 0.52) * waveK - t * (waveLevel === 2 ? 3.8 : 2.5);
+  const waveSlope = Math.cos(wavePhase) * (waveLevel === 0 ? 0 : (waveLevel === 1 ? 0.55 : 1.15));
+  const wavePushFwd = -waveSlope * (0.85 * cosA + 0.52 * sinA) * 0.65;
+  const wavePushLat =  waveSlope * (-0.85 * sinA + 0.52 * cosA) * 0.45;
+  const waveYawNoise = waveLevel === 0 ? 0 : (Math.sin(wavePhase * 1.15) * (waveLevel === 1 ? 0.55 : 1.25));
+
+  const thrustF = (boat.actualL + boat.actualR) * 1.45 + wavePushFwd;
+  const torque = (boat.actualL - boat.actualR) * 3.8 + waveYawNoise;
+
+  // Arrasto hidrodinamico anisotropico (baixo arrasto frontal, moderado lateral -> drift suave!)
+  const aFwd = thrustF - vFwd * 1.65 - vFwd * Math.abs(vFwd) * 0.85;
+  const aLat = wavePushLat - vLat * 3.6;
+  const alpha = torque - boat.omega * 2.25;
+
+  const newVFwd = vFwd + aFwd * dt;
+  const newVLat = vLat + aLat * dt;
+  boat.vx = newVFwd * cosA - newVLat * sinA;
+  boat.vy = newVFwd * sinA + newVLat * cosA;
+  boat.omega += alpha * dt;
+
+  boat.x += boat.vx * dt;
+  boat.y += boat.vy * dt;
+  boat.angle += boat.omega * dt;
+  boat.propPhase += (Math.abs(boat.actualL) + Math.abs(boat.actualR) + 0.1) * dt * 28;
+
+  // Colisao suave com bordas da piscina
+  const margin = 0.18;
+  if (boat.x < margin)          { boat.x = margin;          boat.vx = Math.abs(boat.vx) * 0.25; }
+  if (boat.x > POOL_W - margin) { boat.x = POOL_W - margin; boat.vx = -Math.abs(boat.vx) * 0.25; }
+  if (boat.y < margin)          { boat.y = margin;          boat.vy = Math.abs(boat.vy) * 0.25; }
+  if (boat.y > POOL_H - margin) { boat.y = POOL_H - margin; boat.vy = -Math.abs(boat.vy) * 0.25; }
+
+  // Movimento & colisao dos obstaculos (boias/bolas)
+  for (const o of obstacles) {
+    if (o !== dragObs) {
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
+      o.vx *= (1 - 0.15 * dt);
+      o.vy *= (1 - 0.15 * dt);
+      if (o.x < o.r + 0.05) { o.x = o.r + 0.05; o.vx = Math.abs(o.vx); }
+      if (o.x > POOL_W - o.r - 0.05) { o.x = POOL_W - o.r - 0.05; o.vx = -Math.abs(o.vx); }
+      if (o.y < o.r + 0.05) { o.y = o.r + 0.05; o.vy = Math.abs(o.vy); }
+      if (o.y > POOL_H - o.r - 0.05) { o.y = POOL_H - o.r - 0.05; o.vy = -Math.abs(o.vy); }
+    }
+    const dx = boat.x - o.x, dy = boat.y - o.y;
+    const dist = Math.hypot(dx, dy);
+    const minD = o.r + 0.16;
+    if (dist < minD && dist > 1e-4) {
+      const nx = dx / dist, ny = dy / dist;
+      const overlap = minD - dist;
+      boat.x += nx * overlap * 0.6;
+      boat.y += ny * overlap * 0.6;
+      o.x -= nx * overlap * 0.4;
+      o.y -= ny * overlap * 0.4;
+      o.vx -= nx * 0.35;
+      o.vy -= ny * 0.35;
+      boat.vx *= 0.4;
+      boat.vy *= 0.4;
+    }
+  }
+
+  // Rastro na agua + bolhas dos propulsores
+  if (Math.hypot(boat.vx, boat.vy) > 0.05 || Math.abs(boat.omega) > 0.2) {
+    boat.trail.push({ x: boat.x, y: boat.y, life: 1.0 });
+    if (boat.trail.length > 90) boat.trail.shift();
+  }
+  for (const p of boat.trail) p.life -= dt * 0.28;
+  boat.trail = boat.trail.filter(p => p.life > 0);
+
+  if (Math.abs(boat.actualL) > 0.1 || Math.abs(boat.actualR) > 0.1) {
+    const rearX = boat.x - cosA * 0.13, rearY = boat.y - sinA * 0.13;
+    for (const [side, val] of [[-1, boat.actualL], [1, boat.actualR]]) {
+      if (Math.abs(val) < 0.1) continue;
+      const px = rearX - sinA * (side * 0.09);
+      const py = rearY + cosA * (side * 0.09);
+      boat.wakes.push({
+        x: px, y: py,
+        vx: -cosA * val * 0.9 + (Math.random() - 0.5) * 0.15,
+        vy: -sinA * val * 0.9 + (Math.random() - 0.5) * 0.15,
+        r: 2.5 + Math.abs(val) * 3, life: 0.55
+      });
+    }
+  }
+  for (const w of boat.wakes) { w.x += w.vx * dt; w.y += w.vy * dt; w.r += dt * 7; w.life -= dt * 1.3; }
+  boat.wakes = boat.wakes.filter(w => w.life > 0);
+}
+
+// =============================================================================
+// 8. RENDERIZACAO DA PISCINA E DO CATAMARA V1
+// =============================================================================
+function drawPool() {
+  const W = canvas.width, H = canvas.height;
+  // Agua com gradiente piscina
+  const grad = ctx.createRadialGradient(W * 0.5, H * 0.45, 40, W * 0.5, H * 0.5, W * 0.68);
+  grad.addColorStop(0, '#0e7490');
+  grad.addColorStop(0.6, '#0c5978');
+  grad.addColorStop(1, '#083b56');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Azulejos sutis (grade 0.5m)
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.09)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= POOL_W; x += 0.5) {
+    ctx.beginPath(); ctx.moveTo(x * PX_PER_M, 0); ctx.lineTo(x * PX_PER_M, H); ctx.stroke();
+  }
+  for (let y = 0; y <= POOL_H; y += 0.5) {
+    ctx.beginPath(); ctx.moveTo(0, y * PX_PER_M); ctx.lineTo(W, y * PX_PER_M); ctx.stroke();
+  }
+
+  // Cristas de ondas reais viajando na diagonal (mesma fase da fisica!)
+  if (waveLevel > 0) {
+    const t = simTimeMs / 1000;
+    const speed = (waveLevel === 2 ? 3.8 : 2.5);
+    const waveLenPx = (2 * Math.PI / 2.6) * PX_PER_M;
+    const offset = ((t * speed) / 2.6) * PX_PER_M;
+    ctx.save();
+    ctx.strokeStyle = `rgba(202, 240, 248, ${waveLevel === 1 ? 0.14 : 0.25})`;
+    ctx.lineWidth = waveLevel === 1 ? 2.5 : 4.0;
+    // Direcao da onda: (0.85, 0.52), cristas perpendiculares a (-0.52, 0.85)
+    for (let s = -400; s < 1400; s += waveLenPx) {
+      const d = s + (offset % waveLenPx);
+      const cx = d * 0.85, cy = d * 0.52;
+      ctx.beginPath();
+      ctx.moveTo(cx - (-0.52) * 900, cy - 0.85 * 900);
+      ctx.lineTo(cx + (-0.52) * 900, cy + 0.85 * 900);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Mira visual do centro estimado da piscina (apos o Mapeamento 360°)
+  if (nav.poolMapped && nav.estCenterX !== null && ctrl.mode !== 0 && ctrl.mode !== 3) {
+    const cx = nav.estCenterX * PX_PER_M, cy = nav.estCenterY * PX_PER_M;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(46, 196, 182, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.arc(cx, cy, 42, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx + 10, cy); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10); ctx.stroke();
+    ctx.fillStyle = 'rgba(202, 240, 248, 0.75)';
+    ctx.font = 'bold 11px system-ui';
+    ctx.fillText(`CENTRO (~${(nav.estPoolWcm/100).toFixed(1)}×${(nav.estPoolHcm/100).toFixed(1)}m)`, cx + 14, cy - 10);
+    ctx.restore();
+  }
+
+  // Rastro do barco
+  if (boat.trail.length > 2) {
+    for (let i = 1; i < boat.trail.length; i++) {
+      const a = boat.trail[i - 1], b = boat.trail[i];
+      ctx.strokeStyle = `rgba(144, 224, 239, ${b.life * 0.35})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(a.x * PX_PER_M, a.y * PX_PER_M);
+      ctx.lineTo(b.x * PX_PER_M, b.y * PX_PER_M);
+      ctx.stroke();
+    }
+  }
+
+  // Espuma dos propulsores
+  for (const w of boat.wakes) {
+    ctx.fillStyle = `rgba(202, 240, 248, ${w.life * 0.45})`;
+    ctx.beginPath();
+    ctx.arc(w.x * PX_PER_M, w.y * PX_PER_M, w.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Feixe do Sensor Ultrassonico (HC-SR04)
+  if (!faults.usOffline) {
+    const bx = (boat.x + Math.cos(boat.angle) * 0.14) * PX_PER_M;
+    const by = (boat.y + Math.sin(boat.angle) * 0.14) * PX_PER_M;
+    const rPx = Math.min(sens.rayDistM, 2.5) * PX_PER_M;
+    const alert = sens.distanceCm < AUTO_WALL_AVOID_CM;
+    ctx.fillStyle = alert ? 'rgba(230, 57, 70, 0.22)' : 'rgba(72, 202, 228, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.arc(bx, by, rPx, boat.angle - 0.13, boat.angle + 0.13);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = alert ? '#ff4d6d' : '#48cae4';
+    ctx.beginPath();
+    ctx.arc(sens.rayHitX * PX_PER_M, sens.rayHitY * PX_PER_M, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Obstaculos (bolas/boias)
+  for (const o of obstacles) {
+    const ox = o.x * PX_PER_M, oy = o.y * PX_PER_M, or = o.r * PX_PER_M;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.arc(ox + 4, oy + 5, or, 0, Math.PI * 2); ctx.fill();
+
+    const og = ctx.createRadialGradient(ox - or * 0.3, oy - or * 0.3, 3, ox, oy, or);
+    og.addColorStop(0, '#fff');
+    og.addColorStop(0.28, o.color);
+    og.addColorStop(1, '#1d3557');
+    ctx.fillStyle = og;
+    ctx.beginPath(); ctx.arc(ox, oy, or, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  // Desenho do Catamara V1 (escala fiel: 320mm x 253mm -> 48px x 38px, ampliado 1.25x p/ nitidez!)
+  ctx.save();
+  ctx.translate(boat.x * PX_PER_M, boat.y * PX_PER_M);
+  ctx.rotate(boat.angle);
+  const s = 1.25;
+  ctx.scale(s, s);
+
+  // Halo visual de adaptacao de onda ao redor do barco (Verde = Boost Onda, Laranja = Reduz/Roll)
+  if (faults.waveAdapt !== 0 || faults.rollProtection) {
+    ctx.strokeStyle = faults.waveAdapt > 0 ? 'rgba(46, 196, 182, 0.85)' : 'rgba(244, 162, 97, 0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 32, 25, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Sombra na agua
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.fillRect(-24, -22, 50, 44);
+
+  // 2 Flutuadores brancos hidrodinamicos
+  for (const sy of [-1, 1]) {
+    ctx.fillStyle = '#edf2f4';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-24, sy * 10);
+    ctx.lineTo(10, sy * 10);
+    ctx.quadraticCurveTo(22, sy * 11, 27, sy * 14);
+    ctx.quadraticCurveTo(22, sy * 18, 10, sy * 19);
+    ctx.lineTo(-24, sy * 19);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Ponte central branca
+  ctx.fillStyle = '#dce4ec';
+  ctx.fillRect(-15, -16, 26, 32);
+
+  // Pod de eletronica com tampa verde-agua translucida
+  ctx.fillStyle = '#0d7a89';
+  ctx.strokeStyle = '#48cae4';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(-10, -8, 20, 16, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // Sensor HC-SR04 na proa
+  ctx.fillStyle = faults.usOffline ? '#e63946' : '#cbd5e1';
+  ctx.fillRect(10, -5, 4, 10);
+
+  // 2 Dutos traseiros (Esquerdo = -Y, Direito = +Y)
+  for (const [sy, val, dead] of [[-1, boat.actualL, hwFault.mlDead], [1, boat.actualR, hwFault.mrDead]]) {
+    ctx.fillStyle = dead ? '#7f1d1d' : '#1e293b';
+    ctx.strokeStyle = dead ? '#ef4444' : '#64748b';
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(-18, sy * 14 - 5, 7, 10);
+    ctx.strokeRect(-18, sy * 14 - 5, 7, 10);
+
+    // Vetor visual do empuxo
+    if (Math.abs(val) > 0.08) {
+      ctx.strokeStyle = val > 0 ? '#48cae4' : '#f4a261';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-18, sy * 14);
+      ctx.lineTo(-18 - val * 26, sy * 14);
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+// =============================================================================
+// 9. ATUALIZACAO DA UI DO CELULAR & CONTROLES
+// =============================================================================
+function renderPhoneUI() {
+  document.getElementById('st').textContent = nav.statusText;
+  document.getElementById('bat').textContent = `${sens.batteryPct}% (${sens.batteryVoltage.toFixed(2)}V)`;
+  document.getElementById('dist').textContent = sens.usValid ? `${Math.round(sens.distanceCm)} cm` : 'OFFLINE';
+  document.getElementById('imu').textContent = sens.imuValid ? `${sens.pitchDeg.toFixed(0)}° / ${sens.rollDeg.toFixed(0)}°` : 'OFFLINE';
+  document.getElementById('mot').textContent = `${Math.round(boat.cmdL * 100)}% / ${Math.round(boat.cmdR * 100)}%`;
+
+  const spd = Math.hypot(boat.vx, boat.vy);
+  document.getElementById('simStats').textContent = `Velocidade: ${spd.toFixed(2)} m/s | Yaw: ${Math.round(sens.yawDeg)}° | Proxima Radical: ${ctrl.mode === 2 ? Math.max(0, Math.ceil((RADICAL_INTERVAL_MS - (simTimeMs - nav.lastStuntEndMs)) / 1000)) + 's' : '--'}`;
+
+  const al = [];
+  if (faults.critBattCutoff) al.push('<span class="pill err">BATERIA CRITICA</span>');
+  else if (faults.lowBattEco) al.push('<span class="pill">MODO ECO (&lt;20%)</span>');
+  if (faults.motorFault === 1) al.push('<span class="pill err">MOTOR ESQ OFF (MODO 1M)</span>');
+  if (faults.motorFault === 2) al.push('<span class="pill err">MOTOR DIR OFF (MODO 1M)</span>');
+  if (faults.imuOffline)       al.push('<span class="pill">SEM IMU (MODO TEMPO)</span>');
+  if (faults.usOffline)        al.push('<span class="pill">SEM ULTRASSONICO</span>');
+  if (faults.rollProtection)   al.push('<span class="pill">REDUZ ROLL (ONDA)</span>');
+  else if (faults.waveAdapt > 0) al.push('<span class="pill ok">BOOST ONDA (+%)</span>');
+  else if (faults.waveAdapt < 0) al.push('<span class="pill">REDUZ ONDA (-%)</span>');
+  document.getElementById('alerts').innerHTML = al.join('');
+}
+
+function setMode(m) {
+  ctrl.mode = m;
+  ctrl.throttle = 0; ctrl.steering = 0; ctrl.benchLeft = 0; ctrl.benchRight = 0;
+  for (let i = 0; i < 4; i++) document.getElementById('m' + i).classList.toggle('active', i === m);
+  document.getElementById('joySection').style.display = (m === 3) ? 'none' : 'block';
+  document.getElementById('benchSection').classList.toggle('show', m === 3);
+  resetNav();
+  addLog(`Modo alterado para: ${['MANUAL', 'AUTO ECO', 'RADICAL (15s)', 'BANCADA'][m]}`);
+}
+function setProf(p) {
+  ctrl.profile = p;
+  for (let i = 0; i < 3; i++) document.getElementById('p' + i).classList.toggle('active', i === p);
+}
+function toggleStab() {
+  ctrl.stabilizerOn = !ctrl.stabilizerOn;
+  const b = document.getElementById('stabBtn');
+  b.textContent = ctrl.stabilizerOn ? 'LIGADO' : 'DESLIGADO';
+  b.classList.toggle('active', ctrl.stabilizerOn);
+}
+function setTrim(v) { ctrl.trim = v / 100; document.getElementById('trimVal').textContent = v + '%'; }
+function sendStop() { joyX = 0; joyY = 0; moveKnob(0, 0); setMode(0); driveRaw(0, 0); }
+function bench(l, r) { ctrl.benchLeft = l; ctrl.benchRight = r; }
+function calibrateGyro() { sens.yawDeg = 0; nav.targetYawDeg = 0; addLog('IMU: Giroscopio zerado!'); }
+function setManualFault(f) {
+  faults.motorFault = f;
+  nav.manualFaultLock = (f !== 0);
+  hwFault.mlDead = (f === 1);
+  hwFault.mrDead = (f === 2);
+  syncFaultBtns();
+  addLog(`FDIR Bancada: ${['2 Motores OK', 'Motor Esq Morto', 'Motor Dir Morto'][f]}`);
+}
+
+// Botoes da barra do Simulador
+function setWaves(w) {
+  waveLevel = w;
+  for (let i = 0; i < 3; i++) document.getElementById('w' + i).className = 'sim-btn' + (i === w ? ' ok' : '');
+}
+function syncFaultBtns() {
+  document.getElementById('fML').className  = 'sim-btn' + (hwFault.mlDead  ? ' fault' : '');
+  document.getElementById('fMR').className  = 'sim-btn' + (hwFault.mrDead  ? ' fault' : '');
+  document.getElementById('fIMU').className = 'sim-btn' + (hwFault.imuDead ? ' fault' : '');
+  document.getElementById('fUS').className  = 'sim-btn' + (hwFault.usDead  ? ' fault' : '');
+}
+function toggleHwFault(which) {
+  if (which === 'ml') {
+    hwFault.mlDead = !hwFault.mlDead;
+    if (!hwFault.mlDead && faults.motorFault === 1) { faults.motorFault = 0; nav.manualFaultLock = false; }
+    addLog(`Hardware: Motor Esquerdo ${hwFault.mlDead ? 'QUEBRADO! (aguarde FDIR detectar em ~1.6s andando reto)' : 'RESTAURADO'}`);
+  } else if (which === 'mr') {
+    hwFault.mrDead = !hwFault.mrDead;
+    if (!hwFault.mrDead && faults.motorFault === 2) { faults.motorFault = 0; nav.manualFaultLock = false; }
+    addLog(`Hardware: Motor Direito ${hwFault.mrDead ? 'QUEBRADO! (aguarde FDIR detectar em ~1.6s andando reto)' : 'RESTAURADO'}`);
+  } else if (which === 'imu') {
+    hwFault.imuDead = !hwFault.imuDead;
+  } else if (which === 'us') {
+    hwFault.usDead = !hwFault.usDead;
+  }
+  syncFaultBtns();
+}
+function setSimBat(pct) {
+  pct = Number(pct);
+  sens.batteryVoltage = BAT_VOLT_EMPTY + (pct / 100) * (BAT_VOLT_FULL - BAT_VOLT_EMPTY);
+  sens.batteryPct = pct;
+  if (pct > 32) { faults.lowBattEco = false; faults.critBattCutoff = false; }
+}
+function spawnBallInFront() {
+  const bx = clamp(boat.x + Math.cos(boat.angle) * 0.72, 0.3, POOL_W - 0.3);
+  const by = clamp(boat.y + Math.sin(boat.angle) * 0.72, 0.3, POOL_H - 0.3);
+  obstacles.push({
+    x: bx, y: by,
+    vx: -Math.cos(boat.angle) * 0.55,
+    vy: -Math.sin(boat.angle) * 0.55,
+    r: 0.16, color: '#06d6a0', label: 'Bola'
+  });
+  if (obstacles.length > 7) obstacles.shift();
+  addLog('Obstaculo lancado na frente do barco!');
+}
+function resetSim() {
+  boat.x = 1.6; boat.y = 2.0; boat.vx = 0; boat.vy = 0; boat.angle = 0; boat.omega = 0;
+  boat.trail = []; boat.wakes = [];
+  hwFault.mlDead = false; hwFault.mrDead = false; hwFault.imuDead = false; hwFault.usDead = false;
+  faults.motorFault = 0; faults.imuOffline = false; faults.usOffline = false;
+  faults.lowBattEco = false; faults.critBattCutoff = false; nav.manualFaultLock = false;
+  setSimBat(85); setWaves(0); syncFaultBtns(); initObstacles(); resetNav();
+  addLog('Simulador resetado!');
+}
+
+// Interacao na piscina (arrastar boia ou clicar p/ lancar bola)
+function canvasCoords(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * POOL_W, y: (e.clientY - r.top) / r.height * POOL_H };
+}
+canvas.addEventListener('pointerdown', (e) => {
+  const p = canvasCoords(e);
+  for (const o of obstacles) {
+    if (Math.hypot(p.x - o.x, p.y - o.y) <= o.r + 0.08) { dragObs = o; canvas.setPointerCapture(e.pointerId); return; }
+  }
+  const dx = boat.x - p.x, dy = boat.y - p.y, d = Math.hypot(dx, dy) || 1;
+  obstacles.push({ x: p.x, y: p.y, vx: (dx / d) * 0.35, vy: (dy / d) * 0.35, r: 0.15, color: '#a855f7', label: 'Bola' });
+  if (obstacles.length > 7) obstacles.shift();
+  addLog('Nova bola solta na piscina!');
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!dragObs) return;
+  const p = canvasCoords(e);
+  dragObs.vx = (p.x - dragObs.x) * 6;
+  dragObs.vy = (p.y - dragObs.y) * 6;
+  dragObs.x = clamp(p.x, 0.2, POOL_W - 0.2);
+  dragObs.y = clamp(p.y, 0.2, POOL_H - 0.2);
+});
+canvas.addEventListener('pointerup', () => { dragObs = null; });
+
+// Joystick Virtual do Celular
+const joyBase = document.getElementById('joyBase');
+const joyKnob = document.getElementById('joyKnob');
+let joyX = 0, joyY = 0, draggingJoy = false;
+function moveKnob(nx, ny) {
+  const maxR = joyBase.clientWidth * 0.34;
+  joyKnob.style.left = (50 + nx * (maxR / joyBase.clientWidth) * 100) + '%';
+  joyKnob.style.top  = (50 - ny * (maxR / joyBase.clientHeight) * 100) + '%';
+}
+function handleJoy(e) {
+  const rect = joyBase.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+  const maxR = rect.width * 0.36;
+  let dx = (e.clientX - cx) / maxR, dy = -(e.clientY - cy) / maxR;
+  const mag = Math.hypot(dx, dy);
+  if (mag > 1) { dx /= mag; dy /= mag; }
+  joyX = dx; joyY = dy;
+  moveKnob(dx, dy);
+  if (ctrl.mode !== 0 && ctrl.mode !== 3) setMode(0);
+}
+joyBase.addEventListener('pointerdown', (e) => { draggingJoy = true; joyBase.setPointerCapture(e.pointerId); handleJoy(e); });
+joyBase.addEventListener('pointermove', (e) => { if (draggingJoy) handleJoy(e); });
+const endJoy = () => { draggingJoy = false; joyX = 0; joyY = 0; moveKnob(0, 0); };
+joyBase.addEventListener('pointerup', endJoy);
+joyBase.addEventListener('pointercancel', endJoy);
+
+// Suporte a Teclado (WASD / Setas / Espaco)
+const keys = {};
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'Space') { e.preventDefault(); sendStop(); }
+  if (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) {
+    if (ctrl.mode !== 0 && ctrl.mode !== 3) setMode(0);
+  }
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+function pollInputs() {
+  if (draggingJoy) {
+    ctrl.throttle = joyY;
+    ctrl.steering = joyX;
+    return;
+  }
+  let kt = 0, ks = 0;
+  if (keys['KeyW'] || keys['ArrowUp'])    kt += 1;
+  if (keys['KeyS'] || keys['ArrowDown'])  kt -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) ks += 1;
+  if (keys['KeyA'] || keys['ArrowLeft'])  ks -= 1;
+  ctrl.throttle = kt;
+  ctrl.steering = ks;
+  if (kt !== 0 || ks !== 0) moveKnob(ks * 0.85, kt * 0.85);
+  else moveKnob(0, 0);
+}
+
+// =============================================================================
+// 10. LOOP PRINCIPAL (60 FPS)
+// =============================================================================
+initObstacles();
+resetNav();
+let lastFrame = performance.now();
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  simTimeMs += dt * 1000;
+
+  pollInputs();
+  updateSensors(dt);
+  updateNavigator();
+  stepPhysics(dt);
+  drawPool();
+  renderPhoneUI();
+
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
