@@ -16,8 +16,10 @@ Zero-Support Modular DFM Architecture:
       Buck 5V, INA219, MPU6050), front HC-SR04/HC-SR04P bezel, rear cable exits, side switch.
 - 1x Translucent Teal PETG Pod Lid:
     * Prints upside-down flat on its top face -> 0% overhangs, ZERO supports!
-- 2x Rear Aerodynamic Pylons + Ø72 mm Protective Ducts + DC 130/180 Nacelles:
-    * Coplanar flat rear face at X=-104 -> prints flat on its back with clean circular ducts!
+- 2x Rear Aerodynamic Pylons + Ø72 mm Protective Ducts + DC 130 (FA-130) Double-D Nacelles:
+    * Exact flat-sided double-D bore (20.8 x 15.8 mm, 25.2 mm deep) for DC 130 (also accepts DC 180).
+    * Pusher duct layout shrouding the 60 mm propeller cleanly inside the Ø72 mm ring.
+    * Coplanar flat front face at X=-72 -> prints flat with ZERO overhangs and ZERO supports!
 """
 
 import math
@@ -124,22 +126,27 @@ SWITCH_H = 9.0
 SWITCH_X = -26.0
 SWITCH_Z = 78.0
 
-# Twin Rear Aerodynamic Pylons + Protective Propeller Ducts (DC 130 / DC 180)
-PYLON_X_REAR = -104.0
+# Twin Rear Aerodynamic Pylons + Protective Propeller Ducts (DC 130 FA-130 Pusher)
+PYLON_X_FRONT = -72.0        # Coplanar flat print-bed face (base + mast + duct + stators + nacelle!)
 PYLON_Y = HULL_Y
-DUCT_ID = 72.0               # Fits 55-65 mm CW/CCW propellers cleanly
+DUCT_ID = 72.0               # Fits 55-65 mm CW/CCW propellers cleanly (6 mm radial clearance for 60 mm)
 DUCT_WALL = 2.4
 DUCT_OD = DUCT_ID + 2 * DUCT_WALL  # 76.8 mm
-DUCT_LEN = 22.0
-HUB_Z = 124.0
-MOTOR_BORE_D = 20.8          # DC 130/180 (Ø20.4 mm) + 0.4 mm PETG tolerance
-NACELLE_WALL = 2.6
-NACELLE_OD = MOTOR_BORE_D + 2 * NACELLE_WALL  # 26.0 mm
-NACELLE_LEN = 32.0
-SHAFT_HOLE_D = 6.5
+DUCT_LEN = 39.0              # X = -72.0..-111.0 (shrouds 60 mm pusher prop with 5 mm rear lip!)
+HUB_Z = 128.0                # Clears M3x16 base bolt drop-in & gives >= 7.5 mm radial gap to pod lid
+MOTOR_W = 20.8               # DC 130/180 curved width (20.0-20.4 mm) + 0.4 mm PETG slip-fit
+MOTOR_H = 15.8               # DC 130/180 flat-to-flat height (15.0-15.4 mm) + 0.4 mm PETG slip-fit
+MOTOR_BORE_DEPTH = 25.2      # Fits 25.0 mm DC 130 body flush at X=-72 (rear tabs open for wire routing)
+NACELLE_WALL = 3.0           # Solid flat top wall -> M3x6 set screw gets 3 mm thread + 3 mm clamp stroke
+NACELLE_BULKHEAD = 2.2       # Rear thrust wall behind motor front face (leaves ~6.3-6.8 mm exposed shaft)
+NACELLE_LEN = MOTOR_BORE_DEPTH + NACELLE_BULKHEAD  # 27.4 mm (X = -72.0..-99.4)
+SHAFT_HOLE_D = 7.0           # Clears DC 130 Ø6.15 mm front bearing boss + Ø2.0 mm shaft
+SET_SCREW_X = -84.0          # Centered over DC 130 metal can, with coaxial Ø7.5 mm duct access hole
+SET_SCREW_ACCESS_D = 7.5
+STATOR_LEN = 12.0            # X = -72.0..-84.0 (16 mm upstream of propeller plane, flush on print bed)
 PYLON_BASE_Z = BRIDGE_Z_TOP  # 64.6 mm
 PYLON_BASE_X_MIN = -104.0
-PYLON_BASE_X_MAX = -70.0
+PYLON_BASE_X_MAX = PYLON_X_FRONT
 PYLON_BASE_W = 44.0
 PYLON_BASE_THICK = 4.0
 PYLON_BOLT_XS = [-96.0, -78.0]
@@ -198,8 +205,11 @@ def build_pontoon_and_key(side_sign: float):
     with matching flat X=0 bulkheads + a separate printed PETG alignment spline key.
     Returns (bow_solid, stern_solid, key_solid, outer_buoyancy_cm3).
     """
-    # Matched station grid across bow so inner wall stays strictly >= 2.2 mm everywhere!
-    outer_xs = [-160.0, -110.0, -50.0, 0.0, 40.0, 72.0, 105.0, 136.0, 160.0]
+    # Dense station grid across hull prevents B-spline overshoot in straight midbody
+    outer_xs = [
+        -160.0, -142.0, -124.0, -108.0, -95.0, -70.0, -35.0, 0.0,
+        35.0, 55.0, 75.0, 95.0, 115.0, 136.0, 150.0, 160.0,
+    ]
     with BuildPart() as outer_bp:
         for sx in outer_xs:
             add(make_hull_section_sketch(sx, inset=0.0, top_z=HULL_HEIGHT))
@@ -207,21 +217,33 @@ def build_pontoon_and_key(side_sign: float):
     outer_solid = outer_bp.part
     outer_buoyancy_cm3 = outer_solid.volume / 1000.0
 
-    # Hollow bow watertight chamber (starts at X=+13.5 behind socket, ends at +136.0)
-    bow_cav_xs = [13.5, 40.0, 72.0, 105.0, 136.0]
-    with BuildPart() as bow_cav_bp:
+    # Hollow bow watertight chamber (X = +13.5..+140.0 behind socket)
+    # Built as two ruled lofts (main chamber + 45-deg self-supporting ceiling cap)
+    # to mathematically eliminate B-spline loft overshoot / wall-thinning.
+    bow_cav_xs = [13.5, 35.0, 55.0, 75.0, 95.0, 112.0, 126.0]
+    with BuildPart() as bow_cav_main_bp:
         for sx in bow_cav_xs:
             add(make_hull_section_sketch(sx, inset=HULL_WALL + 0.4, top_z=HULL_HEIGHT - 2.6))
-        loft()
-    bow_cavity = bow_cav_bp.part
+        loft(ruled=True)
+    with BuildPart() as bow_cav_cap_bp:
+        add(make_hull_section_sketch(126.0, inset=HULL_WALL + 0.4, top_z=HULL_HEIGHT - 2.6))
+        add(make_hull_section_sketch(140.0, inset=7.5, top_z=HULL_HEIGHT - 15.0))
+        loft(ruled=True)
+    bow_cavity = bow_cav_main_bp.part + bow_cav_cap_bp.part
 
-    # Hollow stern watertight chamber (X = -156.5 to -13.5 behind socket)
-    stern_cav_xs = [-156.5, -110.0, -55.0, -13.5]
-    with BuildPart() as stern_cav_bp:
+    # Hollow stern watertight chamber (X = -157.0..-13.5 behind socket)
+    # Built as two ruled lofts (main chamber + 45-deg self-supporting transom cap)
+    # so the transom taper NEVER causes cubic-spline overshoot along the main walls!
+    stern_cav_xs = [-137.0, -124.0, -108.0, -95.0, -70.0, -40.0, -13.5]
+    with BuildPart() as stern_cav_main_bp:
         for sx in stern_cav_xs:
             add(make_hull_section_sketch(sx, inset=HULL_WALL + 0.4, top_z=HULL_HEIGHT - 2.6))
-        loft()
-    stern_cavity = stern_cav_bp.part
+        loft(ruled=True)
+    with BuildPart() as stern_cav_cap_bp:
+        add(make_hull_section_sketch(-157.0, inset=20.0, top_z=HULL_HEIGHT - 19.0))
+        add(make_hull_section_sketch(-137.0, inset=HULL_WALL + 0.4, top_z=HULL_HEIGHT - 2.6))
+        loft(ruled=True)
+    stern_cavity = stern_cav_main_bp.part + stern_cav_cap_bp.part
 
     # Split cleanly at X = 0
     bow_box = Pos(100.0, 0.0, 35.0) * Box(200.0, 100.0, 100.0)
@@ -230,14 +252,51 @@ def build_pontoon_and_key(side_sign: float):
     bow_solid = (outer_solid & bow_box) - bow_cavity
     stern_solid = (outer_solid & stern_box) - stern_cavity
 
-    # Localized internal M3 bolt boss pads ONLY around screw locations
-    for bx in HULL_BOLT_XS:
-        for by in BOLT_Y_OFFSETS:
-            boss = Pos(bx, by, HULL_HEIGHT - 5.5) * Cylinder(radius=5.4, height=11.0)
-            if bx > 0:
-                bow_solid = bow_solid + boss
-            else:
-                stern_solid = stern_solid + boss
+    # Self-supporting 45-deg ramped internal M3 bolt mounting rails (ZERO floating bosses
+    # when bow/stern halves print vertically on their flat X=0 bulkhead!)
+    boss_r = 5.4
+    boss_depth = 12.0                     # >= 2.5 mm solid PETG below 9.5 mm blind M3 pilot hole
+    z_bot = HULL_HEIGHT - boss_depth      # 48.0 mm
+    z_wall = HULL_HEIGHT - 2.6            # 57.4 mm (underside of deck skin)
+    ramp_len = 10.5                       # 10.5 mm axial ramp for 9.4 mm drop -> 41.8 deg (< 45 deg!)
+
+    bow_xs = sorted(bx for bx in HULL_BOLT_XS if bx > 0)      # [42.0, 62.0]
+    stern_xs = sorted(bx for bx in HULL_BOLT_XS if bx < 0)    # [-96.0, -78.0]
+
+    for by in BOLT_Y_OFFSETS:
+        # Bow rail: grows vertically from X=0 toward +X -> 45-deg start ramp on the -X (bed-facing) side!
+        bx_min = bow_xs[0] - boss_r       # 36.6 mm
+        bx_max = bow_xs[-1] + boss_r      # 67.4 mm
+        with BuildPart() as bow_rib_bp:
+            with BuildSketch(Plane.YZ.offset(bx_min - ramp_len)):
+                with Locations((by, (z_wall + HULL_HEIGHT) / 2.0)):
+                    Rectangle(2.0 * boss_r, HULL_HEIGHT - z_wall)
+            with BuildSketch(Plane.YZ.offset(bx_min)):
+                with Locations((by, (z_bot + HULL_HEIGHT) / 2.0)):
+                    Rectangle(2.0 * boss_r, boss_depth)
+            loft()
+            with BuildSketch(Plane.YZ.offset(bx_min)):
+                with Locations((by, (z_bot + HULL_HEIGHT) / 2.0)):
+                    Rectangle(2.0 * boss_r, boss_depth)
+            extrude(amount=bx_max - bx_min)
+        bow_solid = bow_solid + (bow_rib_bp.part & outer_solid)
+
+        # Stern rail: grows vertically from X=0 toward -X -> 45-deg start ramp on the +X (bed-facing) side!
+        sx_max = stern_xs[-1] + boss_r    # -72.6 mm
+        sx_min = stern_xs[0] - boss_r     # -101.4 mm
+        with BuildPart() as stern_rib_bp:
+            with BuildSketch(Plane.YZ.offset(sx_max + ramp_len)):
+                with Locations((by, (z_wall + HULL_HEIGHT) / 2.0)):
+                    Rectangle(2.0 * boss_r, HULL_HEIGHT - z_wall)
+            with BuildSketch(Plane.YZ.offset(sx_max)):
+                with Locations((by, (z_bot + HULL_HEIGHT) / 2.0)):
+                    Rectangle(2.0 * boss_r, boss_depth)
+            loft()
+            with BuildSketch(Plane.YZ.offset(sx_min)):
+                with Locations((by, (z_bot + HULL_HEIGHT) / 2.0)):
+                    Rectangle(2.0 * boss_r, boss_depth)
+            extrude(amount=sx_max - sx_min)
+        stern_solid = stern_solid + (stern_rib_bp.part & outer_solid)
 
     # Matching alignment key sockets on BOTH halves at X = 0 (each 10.4 mm deep)
     sock_half_l = KEY_LEN / 2.0 + 0.4
@@ -475,15 +534,41 @@ def build_pod_lid():
 # 5. TWIN AERODYNAMIC MOTOR PYLONS + PROTECTIVE PROPELLER DUCTS
 # =============================================================================
 
+def _make_double_d_prism(width_y: float, height_z: float, x_start: float, x_end: float, center_z: float):
+    """
+    True FA-130 / FK-180 double-D cross-section: circle of diameter `width_y`
+    clipped top and bottom to `height_z`, extruded along X from `x_start` to `x_end`.
+    """
+    x_min = min(x_start, x_end)
+    length = abs(x_end - x_start)
+    with BuildPart() as bp:
+        with BuildSketch(Plane.YZ.offset(x_min)):
+            with Locations((0.0, center_z)):
+                Circle(radius=width_y / 2.0)
+                Rectangle(width_y + 4.0, height_z, mode=Mode.INTERSECT)
+        extrude(amount=length)
+    return bp.part
+
+
 def build_motor_pylon(side_sign: float):
     """
-    Rear aerodynamic pylon + Ø72 mm protective duct + DC 130/180 motor nacelle
-    with flat coplanar rear face at X = PYLON_X_REAR for clean PETG bed printing.
+    Rear aerodynamic pylon + Ø72 mm protective pusher duct + exact DC 130 (FA-130)
+    flat-sided double-D nacelle.
+
+    All primary features share a 100% coplanar flat front face at X = PYLON_X_FRONT (-72 mm),
+    so the part prints upright on that face with ZERO supports:
+    - Motor slides in from the open front (X = -72 mm) toward the rear bulkhead (X = -97.2 mm).
+    - Wires exit right at X = -72 mm facing the electronics pod cable holes (X = -68 mm).
+    - Ø2.0 mm shaft exits rearward (X = -99.4..-106.0 mm) so the 60 mm prop spins completely
+      shrouded inside the Ø72 mm duct (X = -72.0..-111.0 mm) with 5 mm rear protective lip.
+    - Top M3x6 set screw threads into the 3.0 mm flat nacelle top via a coaxial Ø7.5 mm
+      screwdriver access port in the top of the duct.
     """
-    duct_x_ctr = PYLON_X_REAR + DUCT_LEN / 2.0
-    nacelle_x_ctr = PYLON_X_REAR + NACELLE_LEN / 2.0
+    duct_x_ctr = PYLON_X_FRONT - DUCT_LEN / 2.0
     base_len = PYLON_BASE_X_MAX - PYLON_BASE_X_MIN
     base_x_ctr = (PYLON_BASE_X_MIN + PYLON_BASE_X_MAX) / 2.0
+    nacelle_outer_w = MOTOR_W + 2.0 * NACELLE_WALL
+    nacelle_outer_h = MOTOR_H + 2.0 * NACELLE_WALL
 
     with BuildPart() as base_bp:
         with BuildSketch(Plane.XY.offset(PYLON_BASE_Z)):
@@ -492,16 +577,18 @@ def build_motor_pylon(side_sign: float):
         extrude(amount=PYLON_BASE_THICK)
     pylon = base_bp.part
 
+    # Mast flush with PYLON_X_FRONT (-72.0 mm) for zero-support bed contact
     with BuildPart() as mast_bp:
         with BuildSketch(Plane.XY.offset(PYLON_BASE_Z + PYLON_BASE_THICK - 1.0)):
-            with Locations((PYLON_X_REAR + 11.0, 0.0)):
+            with Locations((PYLON_X_FRONT - 11.0, 0.0)):
                 RectangleRounded(22.0, 12.0, radius=4.0)
         with BuildSketch(Plane.XY.offset(HUB_Z - DUCT_OD / 2.0 + 3.0)):
-            with Locations((PYLON_X_REAR + 9.5, 0.0)):
-                RectangleRounded(19.0, 8.5, radius=3.0)
+            with Locations((PYLON_X_FRONT - 10.0, 0.0)):
+                RectangleRounded(20.0, 9.0, radius=3.0)
         loft()
     pylon = pylon + mast_bp.part
 
+    # Protective Ø72 mm pusher duct (X = -72.0..-111.0 mm)
     duct_outer = (
         Pos(duct_x_ctr, 0.0, HUB_Z)
         * Rot(0, 90, 0)
@@ -514,40 +601,49 @@ def build_motor_pylon(side_sign: float):
     )
     pylon = pylon + (duct_outer - duct_inner)
 
-    stator_len = (DUCT_ID / 2.0) - (NACELLE_OD / 2.0) + 4.0
-    stator_r_mid = (DUCT_ID / 2.0 + NACELLE_OD / 2.0) / 2.0
-    for deg in (270.0, 30.0, 150.0):
+    # 3 aerodynamic stator arms flush at X = PYLON_X_FRONT (16 mm upstream of propeller!)
+    stator_x_ctr = PYLON_X_FRONT - STATOR_LEN / 2.0
+    stator_inner_r = (nacelle_outer_h / 2.0) - 2.0
+    stator_outer_r = (DUCT_ID / 2.0) + 1.5
+    stator_len = stator_outer_r - stator_inner_r
+    stator_r_mid = (stator_inner_r + stator_outer_r) / 2.0
+    for deg, thick in ((270.0, 3.2), (30.0, 2.8), (150.0, 2.8)):
         rad = math.radians(deg)
         sy = stator_r_mid * math.cos(rad)
         sz = HUB_Z + stator_r_mid * math.sin(rad)
         arm = (
-            Pos(PYLON_X_REAR + 5.0, sy, sz)
+            Pos(stator_x_ctr, sy, sz)
             * Rot(deg, 0, 0)
-            * Box(10.0, stator_len, 2.8)
+            * Box(STATOR_LEN, stator_len, thick)
         )
         pylon = pylon + arm
 
-    nacelle_outer = (
-        Pos(nacelle_x_ctr, 0.0, HUB_Z)
-        * Rot(0, 90, 0)
-        * Cylinder(radius=NACELLE_OD / 2.0, height=NACELLE_LEN)
+    # Double-D outer nacelle shell (X = -72.0..-99.4 mm, flat top & bottom walls = 3.0 mm)
+    nacelle_outer = _make_double_d_prism(
+        nacelle_outer_w, nacelle_outer_h, PYLON_X_FRONT, PYLON_X_FRONT - NACELLE_LEN, HUB_Z
     )
     pylon = pylon + nacelle_outer
 
-    motor_bore = (
-        Pos(PYLON_X_REAR + (NACELLE_LEN - 3.0) / 2.0 - 0.5, 0.0, HUB_Z)
-        * Rot(0, 90, 0)
-        * Cylinder(radius=MOTOR_BORE_D / 2.0, height=NACELLE_LEN - 2.0)
+    # Exact FA-130 double-D motor bore (open at X = -72.0 mm, stops at X = -97.2 mm)
+    bore_end_x = PYLON_X_FRONT - MOTOR_BORE_DEPTH
+    motor_bore = _make_double_d_prism(
+        MOTOR_W, MOTOR_H, PYLON_X_FRONT + 1.0, bore_end_x, HUB_Z
     )
+    # 0.4 mm stepped FDM bridge slot inside bulkhead so Ø7.0 mm shaft bore prints support-free!
+    bridge_step = Pos(bore_end_x - 0.2, 0.0, HUB_Z) * Box(0.45, MOTOR_W - 2.0, SHAFT_HOLE_D)
     shaft_hole = (
-        Pos(PYLON_X_REAR + NACELLE_LEN, 0.0, HUB_Z)
+        Pos(PYLON_X_FRONT - NACELLE_LEN, 0.0, HUB_Z)
         * Rot(0, 90, 0)
-        * Cylinder(radius=SHAFT_HOLE_D / 2.0, height=10.0)
+        * Cylinder(radius=SHAFT_HOLE_D / 2.0, height=NACELLE_BULKHEAD * 2.0 + 4.0)
     )
-    set_screw = Pos(PYLON_X_REAR + 13.0, 0.0, HUB_Z + NACELLE_OD / 2.0) * Cylinder(
-        radius=1.4, height=8.0
+    # Top M3x6 direct-thread set screw hole in nacelle + coaxial screwdriver access in duct
+    set_screw = Pos(SET_SCREW_X, 0.0, HUB_Z + MOTOR_H / 2.0 + NACELLE_WALL / 2.0) * Cylinder(
+        radius=M3_INSERT_D / 2.0, height=NACELLE_WALL + 4.0
     )
-    pylon = pylon - motor_bore - shaft_hole - set_screw
+    duct_driver_port = Pos(SET_SCREW_X, 0.0, HUB_Z + DUCT_ID / 2.0 + DUCT_WALL / 2.0) * Cylinder(
+        radius=SET_SCREW_ACCESS_D / 2.0, height=DUCT_WALL + 6.0
+    )
+    pylon = pylon - motor_bore - bridge_step - shaft_hole - set_screw - duct_driver_port
 
     for bx in PYLON_BOLT_XS:
         for by_off in BOLT_Y_OFFSETS:
@@ -631,15 +727,15 @@ print_orientations = {
     "hull_key_right":           (0,   0, 0),   # Flat on bed (0 supports!)
     "bridge_electronics_pod":   (0,   0, 0),   # Flat Z=60 underside on bed (0 supports!)
     "pod_lid_translucent_teal": (180, 0, 0),   # Flipped upside-down flat on top face (0 supports!)
-    "pylon_duct_left":          (0, -90, 0),   # Flat coplanar rear face X=-104 on bed!
-    "pylon_duct_right":         (0, -90, 0),   # Flat coplanar rear face X=-104 on bed!
+    "pylon_duct_left":          (0,  90, 0),   # Flat coplanar front face X=-72 on bed (0 supports!)
+    "pylon_duct_right":         (0,  90, 0),   # Flat coplanar front face X=-72 on bed (0 supports!)
 }
 
 stl_dir = "/home/pedrogobis/IA-Projects/LazyBoat/cad/stl"
 os.makedirs(stl_dir, exist_ok=True)
 for p in parts_list:
     bed_part = place_flat_on_bed(p, print_orientations[p.label])
-    export_stl(bed_part, os.path.join(stl_dir, f"{p.label}.stl"), tolerance=0.08, angular_tolerance=0.15)
+    export_stl(bed_part, os.path.join(stl_dir, f"{p.label}.stl"), tolerance=0.02, angular_tolerance=0.05)
 
 # Real OpenCASCADE Hydrostatic & Mass Audit
 total_petg_vol_cm3 = sum(p.volume for p in parts_list) / 1000.0
