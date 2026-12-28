@@ -1,4 +1,4 @@
-# Firmware — LazyBoat V1 (ESP32-C3 SuperMini / PlatformIO)
+# Firmware — LazyBoat (ESP32-C3 SuperMini / PlatformIO)
 
 Projeto estruturado para **VS Code + extensão PlatformIO IDE**.
 

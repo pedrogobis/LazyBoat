@@ -1,4 +1,4 @@
-# Guia de Impressão 3D (PETG — Anycubic Kobra 4) e Montagem — LazyBoat V1 Catamarã
+# Guia de Impressão 3D (PETG — Anycubic Kobra 4) e Montagem — LazyBoat Catamarã
 
 Todos os **10 arquivos `.stl`** em [`cad/stl/`](stl/) já foram exportados **pré-orientados na posição ideal de impressão sobre `Z = 0`**. Basta importar no fatiador (Anycubic Slicer Next / OrcaSlicer / PrusaSlicer) sem precisar rotacionar!
 

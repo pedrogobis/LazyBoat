@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/MCU-ESP32--C3%20SuperMini-00B4D8?style=flat-square" alt="ESP32-C3" />
   <img src="https://img.shields.io/badge/3D%20Print-PETG%20(Anycubic%20Kobra%204)-1D3557?style=flat-square" alt="PETG Kobra 4" />
   <img src="https://img.shields.io/badge/Controle-Wi--Fi%20WebApp-2A9D8F?style=flat-square" alt="Wi-Fi WebApp" />
-  <img src="https://img.shields.io/badge/Vers%C3%A3o-V1%20Aerobarco%20Eficiente-E76F51?style=flat-square" alt="V1 Airboat" />
+  <img src="https://img.shields.io/badge/Tipo-Aerobarco%20Catamar%C3%A3-E76F51?style=flat-square" alt="Aerobarco Catamarã" />
 </p>
 
 ---
@@ -21,12 +21,11 @@
 
 O **LazyBoat** é um projeto de aprendizado prático de eletrônica, programação embarcada e fabricação digital (impressão 3D em PETG), desenvolvido para navegação em piscina com controle pelo celular e modo autônomo.
 
-- **V1 (Atual — Aerobarco de Alta Eficiência Energética):** arquitetura simples, sem furos abaixo da linha d'água (motores e hélices aéreos com direção diferencial), 100% focado em mínimo arrasto hidrodinâmico, monitoramento de energia e estabilidade em ondas.
-- **V2 (Futuro — Estilo Iate):** evolução estética e mecânica para um modelo estilo iate com propulsão submersa vedada.
+- **Arquitetura Aerobarco Catamarã de Alta Eficiência:** design simples e sem furos abaixo da linha d'água (motores e hélices aéreos com direção diferencial), focado em mínimo arrasto hidrodinâmico, monitoramento de energia e estabilidade em ondas.
 
 ---
 
-## Arquitetura do Sistema (V1)
+## Arquitetura do Sistema
 
 > **Esquema elétrico detalhado (pino a pino para protoboard + checklist de segurança):** [`docs/ESQUEMA_ELETRICO.md`](docs/ESQUEMA_ELETRICO.md)
 
@@ -62,7 +61,7 @@ flowchart LR
 
 ---
 
-## Lista de Compras (BOM — V1)
+## Lista de Compras (BOM)
 
 | Qtd | Componente | Especificação Recomendada | Função & Conceito Aprendido |
 | :-: | :--- | :--- | :--- |
@@ -104,9 +103,9 @@ Pinagem planejada para evitar os pinos de *boot/strapping* (`GPIO2`, `GPIO8`, `G
 
 ---
 
-## Design Escolhido — V1 Catamarã Hidrodinâmico (CAD Pronto para PETG)
+## Design Escolhido — Catamarã Hidrodinâmico (CAD Pronto para PETG)
 
-O modelo escolhido para a **V1** foi a **Opção 1 — Catamarã Hidrodinâmico (320 mm modular)**, priorizando estabilidade em curvas (baixa e alta velocidade), baixo arrasto e facilidade de impressão em PETG na **Anycubic Kobra 4**.
+O modelo escolhido para o **LazyBoat** foi a **Opção 1 — Catamarã Hidrodinâmico (320 mm modular)**, priorizando estabilidade em curvas (baixa e alta velocidade), baixo arrasto e facilidade de impressão em PETG na **Anycubic Kobra 4**.
 
 - **Código paramétrico (Build123d):** [`cad/lazyboat_v1_catamaran.py`](cad/lazyboat_v1_catamaran.py)
 - **Modelo CAD neutro (STEP):** [`cad/lazyboat_v1_catamaran.step`](cad/lazyboat_v1_catamaran.step)
@@ -139,11 +138,10 @@ O modelo escolhido para a **V1** foi a **Opção 1 — Catamarã Hidrodinâmico 
 ## Roadmap
 
 - [x] Definir arquitetura eletrônica e sensores (ESP32-C3, DRV8833, MPU6050, Ultrassônico, Monitor de bateria ADC)
-- [x] Criar identidade visual, documentação inicial e estudos de design V1
-- [x] Escolher o modelo V1 (Catamarã) e modelar o casco 3D paramétrico otimizado para PETG (Anycubic Kobra 4)
+- [x] Criar identidade visual, documentação inicial e estudos de design
+- [x] Escolher o modelo Catamarã e modelar o casco 3D paramétrico otimizado para PETG (Anycubic Kobra 4)
 - [x] Documentar esquema elétrico completo, divisores de tensão e checklist de bancada (`docs/ESQUEMA_ELETRICO.md`)
 - [x] Desenvolver firmware PlatformIO + WebApp + mapeamento 360°, ondas bidirecionais e resiliência FDIR (`firmware/`)
 - [x] Criar simulador web interativo de piscina 2D + tela do celular + injeção de falhas (`simulator/index.html`)
 - [ ] Montar circuito de bancada e validar sensores (I2C + PWM + ultrassônico)
 - [ ] Imprimir casco em PETG, vedar tampa e realizar testes na piscina
-- [ ] **V2:** Evolução para o design estilo Iate

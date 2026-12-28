@@ -1,4 +1,4 @@
-# Etapa 2 — Esquema Elétrico e Guia de Montagem na Protoboard (LazyBoat V1)
+# Etapa 2 — Esquema Elétrico e Guia de Montagem na Protoboard (LazyBoat)
 
 Este guia foi pensado para você montar o circuito **do zero na protoboard**, aprender o porquê de cada peça e testar tudo com **segurança máxima** (sem risco de queimar seu `ESP32-C3 SuperMini`).
 
