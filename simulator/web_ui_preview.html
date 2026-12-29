@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LazyBoat — Preview Interativo do Leme Náutico (web_ui.h)</title>
+<style>
+  :root {
+    --bg: #030a14;
+    --panel: #09172a;
+    --card: #0e213b;
+    --border: #1c3a5c;
+    --brass: #d4a84b;
+    --accent: #2ec4b6;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --txt: #eef6fb;
+    --mut: #89a7c2;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 20% 0%, #0d2342 0%, var(--bg) 60%);
+    color: var(--txt);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 18px;
+    background: rgba(9, 23, 42, .94);
+    border-bottom: 1px solid rgba(212,168,75,.28);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    letter-spacing: .5px;
+  }
+  .tag {
+    font-size: .72rem;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(212,168,75,.14);
+    border: 1px solid rgba(212,168,75,.42);
+    color: var(--brass);
+    font-weight: 700;
+  }
+  .sizes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .btn {
+    background: var(--card);
+    color: var(--txt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: .75rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: .15s;
+  }
+  .btn:hover { border-color: var(--brass); }
+  .btn.active { background: var(--accent); color: #041520; border-color: var(--accent); }
+  .btn.warn { background: var(--warn); color: #08121f; border-color: var(--warn); }
+  .btn.err  { background: var(--err); color: #fff; border-color: var(--err); }
+  .btn.ok   { background: var(--ok); color: #05160b; border-color: var(--ok); }
+
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(320px, 1fr) 365px;
+    gap: 20px;
+    padding: 18px;
+    max-width: 1360px;
+    width: 100%;
+    margin: 0 auto;
+    align-items: start;
+  }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .device-frame {
+    background: #080f18;
+    border: 6px solid #223854;
+    border-radius: 36px;
+    padding: 13px 10px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .68), inset 0 0 0 2px #102036;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 100%;
+  }
+  .device-bar {
+    width: 92px; height: 6px; border-radius: 99px;
+    background: #1d334f; margin-bottom: 9px; flex-shrink: 0;
+  }
+  .browser-url {
+    width: 100%;
+    background: #0c1d34;
+    border: 1px solid #1b3454;
+    border-radius: 9px;
+    padding: 5px 10px;
+    margin-bottom: 8px;
+    font-size: .74rem;
+    color: var(--mut);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+  }
+  .browser-url strong { color: var(--txt); }
+  iframe#phoneFrame {
+    border: 1px solid #172e4c;
+    border-radius: 18px;
+    background: #04101d;
+    display: block;
+    transition: width .2s ease, height .2s ease;
+  }
+  .stage-note {
+    font-size: .78rem;
+    color: var(--mut);
+    text-align: center;
+    max-width: 600px;
+    line-height: 1.45;
+  }
+
+  .sidebar {
+    background: var(--panel);
+    border: 1px solid rgba(212,168,75,.24);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .sec-title {
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: var(--brass);
+    font-weight: 800;
+    margin-bottom: 7px;
+  }
+  .ctrl-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .slider-row { display: flex; flex-direction: column; gap: 4px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: .76rem; color: var(--mut); }
+  .slider-head strong { color: var(--txt); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--brass); }
+  .btn-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .btn-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .log {
+    background: #050e1c;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: .71rem;
+    color: #90e0ef;
+    height: 165px;
+    overflow-y: auto;
+    line-height: 1.45;
+  }
+  .log .tx { color: #ffd166; }
+  .log .sys { color: #2ec4b6; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span>LAZYBOAT — PREVIEW LEME NÁUTICO</span>
+    <span class="tag">ESPELHO EXATO DE firmware/include/web_ui.h</span>
+  </div>
+  <div class="sizes">
+    <button class="btn" id="szSmall" onclick="setSize(360, 740, 'szSmall')">360×740</button>
+    <button class="btn active" id="szStd" onclick="setSize(390, 820, 'szStd')">390×820 (Celular)</button>
+    <button class="btn" id="szLarge" onclick="setSize(430, 900, 'szLarge')">430×900</button>
+    <button class="btn" id="szLand" onclick="setSize(800, 390, 'szLand')">Paisagem</button>
+    <a class="btn ok" href="./index.html">Simulador da Piscina →</a>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="stage">
+    <div class="device-frame">
+      <div class="device-bar"></div>
+      <div class="browser-url">
+        <span>http://<strong>192.168.4.1</strong>/</span>
+        <span id="wsBadge" style="color:#22c55e">WS :81 OK</span>
+      </div>
+      <iframe id="phoneFrame" width="390" height="780" title="LazyBoat V1 Mobile UI"></iframe>
+    </div>
+    <div class="stage-note">
+      Moldura com o HTML/CSS/JS exato de <code>firmware/include/web_ui.h</code> + simulador do ESP32-C3.
+      Teste o <strong>Acelerador</strong>, o <strong>Joystick radial</strong>, a aba <strong>Opções Avançadas</strong>
+      (desativar sensores, velocidades, redução automática do Radical com a bateria e <strong>Modo Bancada</strong>).
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="ctrl-card">
+      <div class="sec-title">Telemetria Simulada (ESP32-C3)</div>
+      <div class="slider-row">
+        <div class="slider-head"><span>Bateria 2S (ajusta teto Radical)</span><strong id="lblBat">8.00 V (80%)</strong></div>
+        <input id="slBat" type="range" min="620" max="840" value="800" oninput="syncMockFromSliders()">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>Ultrassônico (HC-SR04)</span><strong id="lblDist">185 cm</strong></div>
+        <input id="slDist" type="range" min="15" max="350" value="185" oninput="syncMockFromSliders()">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>Ondas / Inclinação (MPU6050)</span><strong id="lblWave">Calma</strong></div>
+        <div class="btn-grid3">
+          <button class="btn ok" id="wv0" onclick="setWave(0)">Calma</button>
+          <button class="btn" id="wv1" onclick="setWave(1)">Marola</button>
+          <button class="btn" id="wv2" onclick="setWave(2)">Agitada</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctrl-card">
+      <div class="sec-title">Simular Falhas de Hardware &amp; Bateria</div>
+      <div class="btn-grid">
+        <button class="btn" id="btnML" onclick="toggleMotorFault(1)">Motor Esq: ON</button>
+        <button class="btn" id="btnMR" onclick="toggleMotorFault(2)">Motor Dir: ON</button>
+        <button class="btn" id="btnImu" onclick="toggleFlag('imu')">HW MPU6050: ON</button>
+        <button class="btn" id="btnUs" onclick="toggleFlag('us')">HW HC-SR04: ON</button>
+        <button class="btn" id="btnFs" onclick="toggleFlag('fs')">Failsafe: OFF</button>
+        <button class="btn" id="btnWs" onclick="toggleWs()">Wi-Fi WS: ON</button>
+      </div>
+      <div class="btn-grid3">
+        <button class="btn" onclick="setBatteryPreset(825)">92%</button>
+        <button class="btn warn" onclick="setBatteryPreset(720)">40%</button>
+        <button class="btn err" onclick="setBatteryPreset(665)">12%</button>
+      </div>
+    </div>
+
+    <div class="ctrl-card">
+      <div class="sec-title">Log WebSocket (Celular → ESP32)</div>
+      <div class="log" id="wsLog"></div>
+      <div class="btn-grid">
+        <button class="btn" onclick="clearLog()">Limpar Log</button>
+        <button class="btn" id="btnFilterJ" onclick="toggleFilterJ()">Ocultar J:0,0 (ON)</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const MOCK_WS_SHIM = `<script>
+(function() {
+  class MockWebSocket {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      window.__mockWs = this;
+      setTimeout(() => {
+        if (window.__wsAllowed !== false) {
+          this.readyState = 1;
+          if (this.onopen) this.onopen();
+          window.parent.postMessage({ type: 'ws_open' }, '*');
+        } else {
+          this.readyState = 3;
+          if (this.onclose) this.onclose();
+        }
+      }, 120);
+    }
+    send(msg) { window.parent.postMessage({ type: 'ws_tx', msg: String(msg) }, '*'); }
+    close() { this.readyState = 3; if (this.onclose) this.onclose(); }
+  }
+  MockWebSocket.OPEN = 1;
+  window.WebSocket = MockWebSocket;
+  window.__wsAllowed = true;
+  window.addEventListener('message', (ev) => {
+    const d = ev.data || {};
+    if (d.type === 'ws_rx' && window.__mockWs && window.__mockWs.readyState === 1) {
+      if (window.__mockWs.onmessage) window.__mockWs.onmessage({ data: d.payload });
+    } else if (d.type === 'ws_toggle') {
+      window.__wsAllowed = !!d.online;
+      if (!d.online && window.__mockWs && window.__mockWs.readyState === 1) window.__mockWs.close();
+    }
+  });
+})();
+<\/script>`;
+
+const REAL_WEB_UI_HTML = "<!DOCTYPE html>\n<html lang=\"pt-BR\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no\">\n<title>LazyBoat \u2014 Leme N\u00e1utico</title>\n<style>\n  :root{\n    --bg:#04101d;\n    --bg2:#071a2f;\n    --card:rgba(10,27,48,.88);\n    --card-solid:#0a1b30;\n    --border:#1b3b5c;\n    --brass:#d4a84b;\n    --brass-dim:rgba(212,168,75,.28);\n    --accent:#2ec4b6;\n    --cyan:#38bdf8;\n    --ok:#22c55e;\n    --warn:#f59e0b;\n    --err:#ef4444;\n    --txt:#eef6fb;\n    --mut:#89a7c2;\n  }\n  *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,-apple-system,Segoe UI,sans-serif}\n  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt)}\n  body{\n    background:\n      radial-gradient(circle at 50% 0%,rgba(46,196,182,.13),transparent 55%),\n      radial-gradient(circle at 85% 95%,rgba(212,168,75,.08),transparent 45%),\n      linear-gradient(180deg,#061629 0%,#04101d 100%);\n    padding:10px 12px 18px;\n    max-width:460px;\n    margin-inline:auto;\n  }\n\n  /* Header Nautico */\n  header{\n    display:flex;align-items:center;justify-content:space-between;gap:8px;\n    padding:9px 12px;margin-bottom:8px;\n    background:linear-gradient(180deg,rgba(14,36,63,.95),rgba(8,22,40,.92));\n    border:1px solid var(--brass-dim);border-radius:14px;\n    box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.05);\n  }\n  .brand{display:flex;align-items:center;gap:8px;min-width:0}\n  .helm-ico{width:24px;height:24px;flex-shrink:0;color:var(--brass);transition:opacity .25s}\n  .helm-ico.off{opacity:.42}\n  h1{font-size:1rem;margin:0;letter-spacing:1.2px;font-weight:800;color:#f5f9fc}\n\n  /* Icone compacto de Bateria (so porcentagem dentro + exclamacao se baixa) */\n  .bat-wrap{display:flex;align-items:center;gap:5px;flex-shrink:0}\n  .bat-warn{\n    width:18px;height:18px;border-radius:50%;display:none;align-items:center;justify-content:center;\n    font-size:.74rem;font-weight:900;line-height:1;background:var(--warn);color:#08121f;\n    box-shadow:0 0 8px rgba(245,158,11,.75);flex-shrink:0;\n  }\n  .bat-warn.show{display:inline-flex}\n  .bat-warn.crit{background:var(--err);color:#fff;box-shadow:0 0 10px rgba(239,68,68,.9)}\n  .bat-cell{display:flex;align-items:center}\n  .bat-body{\n    position:relative;width:54px;height:24px;border-radius:6px;\n    border:1.8px solid var(--brass);background:#071525;\n    padding:2px;display:flex;align-items:center;justify-content:center;overflow:hidden;\n    box-shadow:inset 0 1px 4px rgba(0,0,0,.6);transition:border-color .25s;\n  }\n  .bat-body.warn-b{border-color:var(--warn)}\n  .bat-body.crit-b{border-color:var(--err)}\n  .bat-fill{\n    position:absolute;left:2px;top:2px;bottom:2px;border-radius:3px;\n    background:linear-gradient(90deg,#16a34a,#2ec4b6);transition:width .35s ease,background .35s ease;\n    width:0%;\n  }\n  .bat-fill.mid{background:linear-gradient(90deg,#d97706,#f59e0b)}\n  .bat-fill.low{background:linear-gradient(90deg,#b91c1c,#ef4444)}\n  .bat-pct{\n    position:relative;z-index:1;font-size:.7rem;font-weight:800;\n    color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.95);letter-spacing:.2px;\n  }\n  .bat-nub{width:3.5px;height:10px;border-radius:0 2px 2px 0;background:var(--brass);margin-left:1px;transition:background .25s}\n  .bat-nub.warn-b{background:var(--warn)}\n  .bat-nub.crit-b{background:var(--err)}\n\n  /* Outras notificacoes (embaixo do botao Opcoes Avancadas) */\n  .alerts{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}\n  .alerts:empty{display:none}\n  .pill{font-size:.66rem;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--warn);color:#09131f;letter-spacing:.3px}\n  .pill.err{background:var(--err);color:#fff}\n  .pill.ok{background:var(--accent);color:#041620}\n\n  /* Instrumentos Nauticos Superiores (Inclinacao + Motores) */\n  .inst-grid{display:grid;grid-template-columns:1.18fr .82fr;gap:8px;margin-bottom:10px;align-items:stretch}\n  .card{\n    background:var(--card);border:1px solid var(--border);border-radius:14px;padding:9px 10px;\n    box-shadow:0 6px 16px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.04);\n    transition:border-color .2s,box-shadow .2s;\n  }\n  .card-brass{border-color:var(--brass-dim)}\n  .card.warn-card{\n    border-color:var(--warn);\n    box-shadow:0 0 14px rgba(245,158,11,.24),inset 0 0 0 1px rgba(245,158,11,.2);\n  }\n  .card-note{\n    height:13px;line-height:13px;margin-top:4px;font-size:.57rem;font-weight:800;\n    color:#fcd34d;letter-spacing:.35px;text-transform:uppercase;\n    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\n  }\n  .lbl{font-size:.64rem;color:var(--mut);text-transform:uppercase;letter-spacing:.7px;font-weight:700}\n\n  /* Inclinometro Nautico (Horizonte Artificial Maritimo) */\n  .inclin-head{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:18px}\n  .w-tag{\n    height:18px;line-height:18px;padding:0 6px;border-radius:999px;\n    font-size:.58rem;font-weight:800;letter-spacing:.35px;white-space:nowrap;\n    background:rgba(46,196,182,.12);border:1px solid rgba(46,196,182,.32);color:var(--accent);\n    flex-shrink:0;\n  }\n  .w-tag.boost{background:rgba(46,196,182,.22);border-color:var(--accent);color:#72efdd}\n  .w-tag.warn{background:rgba(245,158,11,.22);border-color:var(--warn);color:#fcd34d}\n  .w-tag.off{background:rgba(137,167,194,.1);border-color:rgba(137,167,194,.25);color:var(--mut)}\n  .inclin-box{display:flex;align-items:center;gap:10px;margin-top:5px}\n  .horizon-dial{\n    width:58px;height:58px;border-radius:50%;flex-shrink:0;\n    border:2px solid var(--brass);background:#082038;position:relative;overflow:hidden;\n    box-shadow:inset 0 0 12px rgba(0,0,0,.7),0 0 0 2px rgba(212,168,75,.14);\n  }\n  .horizon-dial svg{width:100%;height:100%;display:block}\n  .inclin-nums{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}\n  .ang-row{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:.74rem;color:var(--mut)}\n  .ang-row strong{font-size:.88rem;color:var(--txt);font-weight:800;font-variant-numeric:tabular-nums}\n\n  /* Card Motores (1 potencia + 2 pontos verde/vermelho) */\n  .mot-head{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:18px}\n  .mot-dots{display:flex;align-items:center;gap:6px}\n  .mdot{\n    width:10px;height:10px;border-radius:50%;background:var(--ok);\n    box-shadow:0 0 8px rgba(34,197,94,.85);border:1px solid rgba(255,255,255,.35);\n    transition:background .2s,box-shadow .2s;\n  }\n  .mdot.bad{background:var(--err);box-shadow:0 0 9px rgba(239,68,68,.95)}\n  .mot-big{\n    font-size:1.38rem;font-weight:800;letter-spacing:.3px;line-height:1.1;\n    margin:4px 0 5px;color:#f4fbff;font-variant-numeric:tabular-nums;\n  }\n  .pwr-track{height:7px;border-radius:999px;background:#071525;border:1px solid #1a3552;overflow:hidden}\n  .pwr-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--brass));transition:width .12s linear}\n\n  /* Deck Principal: Acelerador Nautico + Joystick Grande */\n  .helm-deck{\n    display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;\n    background:linear-gradient(180deg,rgba(10,27,48,.84),rgba(5,16,30,.92));\n    border:1px solid var(--brass-dim);border-radius:18px;padding:12px 10px 12px 10px;\n    margin-bottom:10px;\n    box-shadow:0 10px 26px rgba(0,0,0,.4),inset 0 1px 0 rgba(212,168,75,.12);\n  }\n\n  /* Acelerador (Manete Nautica) */\n  .thr-col{display:flex;flex-direction:column;align-items:center;gap:6px}\n  .thr-val{font-size:.7rem;font-weight:800;color:var(--brass);font-variant-numeric:tabular-nums}\n  .thr-track{\n    position:relative;width:44px;height:198px;border-radius:22px;\n    background:linear-gradient(180deg,#08192d 0%,#0b223d 50%,#08192d 100%);\n    border:1.8px solid #264b73;touch-action:none;cursor:ns-resize;\n    box-shadow:inset 0 4px 14px rgba(0,0,0,.75);\n  }\n  .thr-mid{position:absolute;left:6px;right:6px;top:50%;height:2px;background:rgba(212,168,75,.55);pointer-events:none}\n  .thr-ticks{\n    position:absolute;inset:12px 0;pointer-events:none;\n    background:repeating-linear-gradient(180deg,rgba(137,167,194,.28) 0 1px,transparent 1px 18px);\n    margin:0 14px;\n  }\n  .thr-bar{\n    position:absolute;left:13px;right:13px;border-radius:6px;pointer-events:none;\n    background:linear-gradient(180deg,var(--cyan),var(--accent));\n    top:50%;height:0;\n  }\n  .thr-bar.rev{background:linear-gradient(180deg,#f59e0b,#ef4444)}\n  .thr-handle{\n    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);\n    width:52px;height:28px;border-radius:9px;\n    background:linear-gradient(180deg,#e8c673 0%,#b8892e 55%,#8b641c 100%);\n    border:1.5px solid #fae3a2;\n    box-shadow:0 4px 12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.5);\n    display:flex;align-items:center;justify-content:center;pointer-events:none;\n  }\n  .thr-handle::after{content:\"\";width:24px;height:3px;border-radius:2px;background:rgba(7,21,37,.65)}\n  .thr-zero{\n    width:46px;padding:4px 0;font-size:.66rem;font-weight:800;border-radius:7px;\n    border:1px solid var(--brass-dim);background:#0c223b;color:var(--brass);cursor:pointer;\n  }\n\n  /* Joystick Grande com Rosa dos Ventos e Velocidade Radial */\n  .joy-col{display:flex;flex-direction:column;align-items:center;gap:6px}\n  .joy-top{display:flex;width:100%;justify-content:space-between;align-items:center;padding:0 6px}\n  .joy-spd{\n    font-size:.72rem;font-weight:800;color:var(--accent);\n    background:rgba(46,196,182,.12);border:1px solid rgba(46,196,182,.35);\n    padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums;\n  }\n  #joyBase{\n    width:min(244px,64vw);height:min(244px,64vw);\n    border-radius:50%;position:relative;touch-action:none;cursor:grab;\n    background:\n      radial-gradient(circle at center,rgba(46,196,182,.14) 0%,rgba(12,35,62,.85) 45%,#061528 76%,#040e1a 100%);\n    border:2.5px solid var(--brass);\n    box-shadow:\n      0 0 0 4px rgba(212,168,75,.1),\n      inset 0 0 28px rgba(0,0,0,.78),\n      0 10px 26px rgba(0,0,0,.45);\n  }\n  /* Aneis concentricos de velocidade */\n  .joy-ring{position:absolute;border-radius:50%;border:1px dashed rgba(137,167,194,.26);pointer-events:none;left:50%;top:50%;transform:translate(-50%,-50%)}\n  .joy-ring.r1{width:36%;height:36%}\n  .joy-ring.r2{width:68%;height:68%}\n  .joy-ring.r3{width:92%;height:92%;border-style:solid;border-color:rgba(212,168,75,.22)}\n  .joy-cross-v,.joy-cross-h{position:absolute;background:rgba(212,168,75,.18);pointer-events:none}\n  .joy-cross-v{left:50%;top:10px;bottom:10px;width:1px}\n  .joy-cross-h{top:50%;left:10px;right:10px;height:1px}\n  .cardinal{\n    position:absolute;font-size:.6rem;font-weight:800;color:rgba(212,168,75,.72);\n    letter-spacing:.6px;pointer-events:none;\n  }\n  .c-n{top:5px;left:50%;transform:translateX(-50%)}\n  .c-s{bottom:5px;left:50%;transform:translateX(-50%)}\n  .c-w{left:7px;top:50%;transform:translateY(-50%)}\n  .c-e{right:7px;top:50%;transform:translateY(-50%)}\n  #joyGlow{\n    position:absolute;inset:0;border-radius:50%;pointer-events:none;\n    background:radial-gradient(circle,rgba(46,196,182,.32) 0%,transparent 70%);\n    opacity:0;transition:opacity .08s linear;\n  }\n  #joyKnob{\n    width:66px;height:66px;border-radius:50%;position:absolute;left:50%;top:50%;\n    transform:translate(-50%,-50%);\n    background:radial-gradient(circle at 35% 30%,#72efdd 0%,#0096c7 52%,#023e8a 100%);\n    border:2.5px solid #f5dfa2;\n    box-shadow:0 6px 18px rgba(0,180,216,.5),inset 0 2px 5px rgba(255,255,255,.45);\n    display:flex;align-items:center;justify-content:center;pointer-events:none;\n  }\n  #joyKnob::after{\n    content:\"\";width:18px;height:18px;border-radius:50%;\n    border:2px solid rgba(255,255,255,.7);\n  }\n\n  /* Botoes Inferiores (Modos + Parar Tudo + Opcoes Avancadas) */\n  .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:8px}\n  button{\n    border:1px solid var(--border);background:linear-gradient(180deg,#0f2642,#0a1c33);\n    color:var(--txt);border-radius:11px;padding:11px 6px;font-weight:800;font-size:.76rem;\n    letter-spacing:.4px;cursor:pointer;touch-action:manipulation;transition:transform .06s,border-color .15s,background .15s;\n  }\n  button:active{transform:scale(.98)}\n  button.active{\n    background:linear-gradient(180deg,#2ec4b6,#189488);color:#041620;border-color:#72efdd;\n    box-shadow:0 0 14px rgba(46,196,182,.35);\n  }\n  button.eco.active{background:linear-gradient(180deg,#22c55e,#15803d);color:#04160d;border-color:#86efac}\n  button.rad.active{background:linear-gradient(180deg,#f59e0b,#d97706);color:#140b02;border-color:#fde68a;box-shadow:0 0 14px rgba(245,158,11,.38)}\n  button.stop{\n    width:100%;background:linear-gradient(180deg,#ef4444,#b91c1c);border-color:#fca5a5;\n    color:#fff;font-size:.94rem;padding:13px;letter-spacing:.8px;margin-bottom:10px;\n    box-shadow:0 6px 18px rgba(239,68,68,.32);\n  }\n  button.adv-btn{\n    width:100%;display:flex;align-items:center;justify-content:center;gap:8px;\n    background:linear-gradient(180deg,rgba(15,38,66,.9),rgba(9,24,43,.95));\n    border:1px solid var(--brass-dim);color:var(--brass);padding:11px;font-size:.8rem;\n  }\n\n  /* Painel de Modo Bancada (so aparece na tela principal quando habilitado em Opcoes Avancadas) */\n  .bench-panel{display:none;margin-bottom:10px;border-color:var(--brass)}\n  .bench-panel.show{display:block}\n  .bench-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}\n  .bench-title{font-size:.74rem;font-weight:800;color:var(--brass);letter-spacing:.6px;text-transform:uppercase}\n  .mini-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px}\n  .mini-stat{background:#061527;border:1px solid #183454;border-radius:9px;padding:7px 8px}\n  .mini-stat .k{font-size:.6rem;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}\n  .mini-stat .v{font-size:.86rem;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}\n  .bench-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}\n  .bench-grid button{padding:9px 6px;font-size:.72rem}\n  .btn-sm{padding:5px 9px;font-size:.68rem;border-radius:8px}\n\n  /* Pagina de Opcoes Avancadas */\n  .view{display:block}\n  .view.hidden{display:none}\n  .adv-header{\n    display:flex;align-items:center;justify-content:space-between;gap:8px;\n    margin-bottom:10px;padding:8px 10px;background:var(--card);\n    border:1px solid var(--brass-dim);border-radius:14px;\n  }\n  .adv-sec{margin-bottom:10px}\n  .adv-sec-title{\n    font-size:.7rem;font-weight:800;color:var(--brass);text-transform:uppercase;\n    letter-spacing:.8px;margin-bottom:8px;display:flex;align-items:center;gap:6px;\n  }\n  .set-row{\n    display:flex;align-items:center;justify-content:space-between;gap:10px;\n    padding:8px 0;border-bottom:1px solid rgba(27,59,92,.55);\n  }\n  .set-row:last-child{border-bottom:none;padding-bottom:2px}\n  .set-info{display:flex;flex-direction:column;gap:2px}\n  .set-name{font-size:.82rem;font-weight:700}\n  .set-desc{font-size:.68rem;color:var(--mut);line-height:1.3}\n\n  /* Switch Nautico */\n  .sw{position:relative;width:48px;height:26px;flex-shrink:0}\n  .sw input{opacity:0;width:0;height:0}\n  .sw span{\n    position:absolute;inset:0;border-radius:999px;background:#10253f;\n    border:1px solid #284b70;cursor:pointer;transition:.2s;\n  }\n  .sw span::before{\n    content:\"\";position:absolute;width:20px;height:20px;left:2px;top:2px;\n    border-radius:50%;background:#9fb9d3;transition:.2s;\n  }\n  .sw input:checked + span{background:rgba(46,196,182,.35);border-color:var(--accent)}\n  .sw input:checked + span::before{transform:translateX(22px);background:var(--accent)}\n\n  .sl-block{padding:7px 0;border-bottom:1px solid rgba(27,59,92,.55)}\n  .sl-block:last-child{border-bottom:none;padding-bottom:2px}\n  .sl-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;font-size:.8rem;font-weight:700}\n  .sl-top span.num{color:var(--accent);font-variant-numeric:tabular-nums}\n  input[type=range]{width:100%;accent-color:var(--brass);height:6px}\n  .rad-note{\n    background:#07172b;border:1px solid rgba(245,158,11,.35);border-radius:10px;\n    padding:9px 10px;margin-top:8px;\n  }\n  .rad-bar{height:7px;border-radius:999px;background:#04101d;border:1px solid #2c3f59;overflow:hidden;margin-top:6px}\n  .rad-bar-fill{height:100%;background:linear-gradient(90deg,#f59e0b,#ef4444);width:100%;transition:width .3s}\n</style>\n</head>\n<body>\n\n<!-- ==================== TELA PRINCIPAL (LEME) ==================== -->\n<div id=\"mainView\" class=\"view\">\n  <header>\n    <div class=\"brand\">\n      <svg id=\"helmIco\" class=\"helm-ico off\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\">\n        <circle cx=\"12\" cy=\"12\" r=\"6.5\"/>\n        <circle cx=\"12\" cy=\"12\" r=\"2\"/>\n        <path d=\"M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22M4.9 4.9l2.5 2.5M16.6 16.6l2.5 2.5M19.1 4.9l-2.5 2.5M7.4 16.6l-2.5 2.5\"/>\n      </svg>\n      <h1>LAZYBOAT</h1>\n    </div>\n\n    <div class=\"bat-wrap\" aria-label=\"Bateria\">\n      <span id=\"batWarn\" class=\"bat-warn\" title=\"Bateria baixa\">!</span>\n      <div class=\"bat-cell\">\n        <div id=\"batBody\" class=\"bat-body\">\n          <div id=\"batFill\" class=\"bat-fill\"></div>\n          <span id=\"batPct\" class=\"bat-pct\">--%</span>\n        </div>\n        <div id=\"batNub\" class=\"bat-nub\"></div>\n      </div>\n    </div>\n  </header>\n\n  <!-- Instrumentos compactos: Inclinacao Nautica + Motores -->\n  <div class=\"inst-grid\">\n    <div id=\"inclinCard\" class=\"card card-brass\">\n      <div class=\"inclin-head\">\n        <span class=\"lbl\">Inclina\u00e7\u00e3o</span>\n        <span id=\"waveBadge\" class=\"w-tag\">CALMO</span>\n      </div>\n      <div class=\"inclin-box\">\n        <div class=\"horizon-dial\">\n          <svg viewBox=\"0 0 60 60\">\n            <defs>\n              <clipPath id=\"hClip\"><circle cx=\"30\" cy=\"30\" r=\"28\"/></clipPath>\n            </defs>\n            <g clip-path=\"url(#hClip)\">\n              <rect width=\"60\" height=\"60\" fill=\"#0b2847\"/>\n              <g id=\"horizonSea\" transform=\"translate(30,30) rotate(0) translate(0,0)\">\n                <rect x=\"-45\" y=\"0\" width=\"90\" height=\"50\" fill=\"#0e6ba8\" opacity=\"0.88\"/>\n                <line x1=\"-45\" y1=\"0\" x2=\"45\" y2=\"0\" stroke=\"#72efdd\" stroke-width=\"1.6\"/>\n                <path d=\"M-40 9 Q-28 5 -16 9 T8 9 T32 9\" fill=\"none\" stroke=\"#90e0ef\" stroke-width=\"1\" opacity=\"0.45\"/>\n              </g>\n            </g>\n            <!-- Silhueta nautica fixa ao centro -->\n            <path d=\"M18 31 L23 35 L37 35 L42 31 Z\" fill=\"#e8c673\" stroke=\"#04101d\" stroke-width=\"0.9\"/>\n            <line x1=\"30\" y1=\"22\" x2=\"30\" y2=\"31\" stroke=\"#f5dfa2\" stroke-width=\"1.3\"/>\n            <line x1=\"7\" y1=\"30\" x2=\"12\" y2=\"30\" stroke=\"rgba(212,168,75,.75)\" stroke-width=\"1.2\"/>\n            <line x1=\"48\" y1=\"30\" x2=\"53\" y2=\"30\" stroke=\"rgba(212,168,75,.75)\" stroke-width=\"1.2\"/>\n            <line x1=\"30\" y1=\"5\" x2=\"30\" y2=\"9\" stroke=\"rgba(212,168,75,.85)\" stroke-width=\"1.3\"/>\n          </svg>\n        </div>\n        <div class=\"inclin-nums\" id=\"inclinNums\">\n          <div class=\"ang-row\"><span>Proa</span><strong id=\"pitchVal\">0\u00b0</strong></div>\n          <div class=\"ang-row\"><span>Bordo</span><strong id=\"rollVal\">0\u00b0</strong></div>\n        </div>\n      </div>\n    </div>\n\n    <div id=\"motCard\" class=\"card card-brass\">\n      <div class=\"mot-head\">\n        <span class=\"lbl\">Motores</span>\n        <div class=\"mot-dots\" title=\"Status dos dois motores\">\n          <span id=\"mDotL\" class=\"mdot\"></span>\n          <span id=\"mDotR\" class=\"mdot\"></span>\n        </div>\n      </div>\n      <div class=\"mot-big\" id=\"motPct\">0%</div>\n      <div class=\"pwr-track\"><div id=\"motBar\" class=\"pwr-fill\"></div></div>\n      <div id=\"motNote\" class=\"card-note\"></div>\n    </div>\n  </div>\n\n  <!-- Deck de Pilotagem: Acelerador + Joystick Grande -->\n  <div class=\"helm-deck\">\n    <div class=\"thr-col\">\n      <span class=\"lbl\">Aceler.</span>\n      <span id=\"thrVal\" class=\"thr-val\">0%</span>\n      <div id=\"thrTrack\" class=\"thr-track\">\n        <div class=\"thr-ticks\"></div>\n        <div class=\"thr-mid\"></div>\n        <div id=\"thrBar\" class=\"thr-bar\"></div>\n        <div id=\"thrHandle\" class=\"thr-handle\"></div>\n      </div>\n      <button class=\"thr-zero\" onclick=\"resetThrottle()\" title=\"Voltar ao Neutro\">N</button>\n    </div>\n\n    <div class=\"joy-col\">\n      <div class=\"joy-top\">\n        <span class=\"lbl\">Leme &amp; Velocidade</span>\n        <span id=\"joySpd\" class=\"joy-spd\">VEL 0%</span>\n      </div>\n      <div id=\"joyBase\">\n        <div id=\"joyGlow\"></div>\n        <div class=\"joy-ring r1\"></div>\n        <div class=\"joy-ring r2\"></div>\n        <div class=\"joy-ring r3\"></div>\n        <div class=\"joy-cross-v\"></div>\n        <div class=\"joy-cross-h\"></div>\n        <span class=\"cardinal c-n\">PROA</span>\n        <span class=\"cardinal c-s\">R\u00c9</span>\n        <span class=\"cardinal c-w\">BB</span>\n        <span class=\"cardinal c-e\">BE</span>\n        <div id=\"joyKnob\"></div>\n      </div>\n    </div>\n  </div>\n\n  <!-- Painel de Modo Bancada (visivel somente quando ativado nas Opcoes Avancadas) -->\n  <div id=\"benchPanel\" class=\"card bench-panel\">\n    <div class=\"bench-head\">\n      <span class=\"bench-title\">Modo Bancada &amp; Sensores</span>\n      <button class=\"btn-sm\" onclick=\"setBenchEnabled(false)\">Fechar</button>\n    </div>\n\n    <div class=\"mini-grid\">\n      <div class=\"mini-stat\"><div class=\"k\">Bateria 2S</div><div class=\"v\" id=\"bBat\">--% (--V)</div></div>\n      <div class=\"mini-stat\"><div class=\"k\">Ultrass\u00f4nico</div><div class=\"v\" id=\"bDist\">-- cm</div></div>\n      <div class=\"mini-stat\"><div class=\"k\">IMU (P / R / Y)</div><div class=\"v\" id=\"bImu\">0\u00b0 / 0\u00b0 / 0\u00b0</div></div>\n      <div class=\"mini-stat\"><div class=\"k\">PWM Motores (E/D)</div><div class=\"v\" id=\"bMot\">0% / 0%</div></div>\n      <div class=\"mini-stat\"><div class=\"k\">Sensores</div><div class=\"v\" id=\"bSens\">IMU ON \u00b7 US ON</div></div>\n      <div class=\"mini-stat\"><div class=\"k\">Estab. / Radical</div><div class=\"v\" id=\"bCap\">ON \u00b7 100%</div></div>\n    </div>\n\n    <div class=\"lbl\" style=\"margin-top:4px\">Acionamento Individual (Segure)</div>\n    <div class=\"bench-grid\">\n      <button onpointerdown=\"bench(1,0)\" onpointerup=\"bench(0,0)\" onpointerleave=\"bench(0,0)\">Motor Esq FRENTE</button>\n      <button onpointerdown=\"bench(0,1)\" onpointerup=\"bench(0,0)\" onpointerleave=\"bench(0,0)\">Motor Dir FRENTE</button>\n      <button onpointerdown=\"bench(-1,0)\" onpointerup=\"bench(0,0)\" onpointerleave=\"bench(0,0)\">Motor Esq R\u00c9</button>\n      <button onpointerdown=\"bench(0,-1)\" onpointerup=\"bench(0,0)\" onpointerleave=\"bench(0,0)\">Motor Dir R\u00c9</button>\n    </div>\n\n    <div class=\"lbl\" style=\"margin-top:10px\">Simula\u00e7\u00e3o FDIR &amp; Calibra\u00e7\u00e3o</div>\n    <div class=\"bench-grid\">\n      <button onclick=\"wsSend('F:0')\">Resetar (2 Motores)</button>\n      <button onclick=\"wsSend('CAL')\">Calibrar Girosc\u00f3pio</button>\n      <button onclick=\"wsSend('F:1')\">Simular Esq Morto</button>\n      <button onclick=\"wsSend('F:2')\">Simular Dir Morto</button>\n    </div>\n\n    <div style=\"margin-top:10px\">\n      <div class=\"sl-top\"><span class=\"lbl\">Trim de Dire\u00e7\u00e3o (Esq / Dir)</span><span class=\"num\" id=\"trimVal\">0%</span></div>\n      <input id=\"trim\" type=\"range\" min=\"-25\" max=\"25\" value=\"0\" oninput=\"setTrim(this.value)\">\n    </div>\n  </div>\n\n  <!-- Controles de Modo + Parar Tudo (embaixo) -->\n  <div class=\"modes\">\n    <button id=\"m0\" class=\"active\" onclick=\"setMode(0)\">MANUAL</button>\n    <button id=\"m1\" class=\"eco\" onclick=\"setMode(1)\">AUTO ECO</button>\n    <button id=\"m2\" class=\"rad\" onclick=\"setMode(2)\">RADICAL</button>\n  </div>\n  <button class=\"stop\" onclick=\"sendStop()\">PARAR TUDO (STOP)</button>\n\n  <!-- Botao de Opcoes Avancadas no final + outras notificacoes abaixo -->\n  <button class=\"adv-btn\" onclick=\"openAdv(true)\">\u2699 OP\u00c7\u00d5ES AVAN\u00c7ADAS</button>\n  <div id=\"alerts\" class=\"alerts\"></div>\n</div>\n\n<!-- ==================== PAGINA DE OPCOES AVANCADAS ==================== -->\n<div id=\"advView\" class=\"view hidden\">\n  <div class=\"adv-header\">\n    <button class=\"btn-sm\" onclick=\"openAdv(false)\">\u2190 Voltar ao Leme</button>\n    <span class=\"bench-title\">Op\u00e7\u00f5es Avan\u00e7adas</span>\n  </div>\n\n  <div class=\"card card-brass adv-sec\">\n    <div class=\"adv-sec-title\">Sensores</div>\n    <div class=\"set-row\">\n      <div class=\"set-info\">\n        <span class=\"set-name\">Girosc\u00f3pio / Ondas (MPU6050)</span>\n        <span class=\"set-desc\" id=\"imuStatusTxt\">Estabilizador sempre ativo enquanto o sensor estiver ligado.</span>\n      </div>\n      <label class=\"sw\"><input id=\"swImu\" type=\"checkbox\" checked onchange=\"toggleImu(this.checked)\"><span></span></label>\n    </div>\n    <div class=\"set-row\">\n      <div class=\"set-info\">\n        <span class=\"set-name\">Sensor Ultrass\u00f4nico (HC-SR04)</span>\n        <span class=\"set-desc\" id=\"usStatusTxt\">Desvio de bordas e obst\u00e1culos nos modos aut\u00f4nomos.</span>\n      </div>\n      <label class=\"sw\"><input id=\"swUs\" type=\"checkbox\" checked onchange=\"toggleUs(this.checked)\"><span></span></label>\n    </div>\n    <div style=\"margin-top:8px\">\n      <button style=\"width:100%;padding:9px\" onclick=\"wsSend('CAL')\">Calibrar Girosc\u00f3pio (Manter barco parado)</button>\n    </div>\n  </div>\n\n  <div class=\"card card-brass adv-sec\">\n    <div class=\"adv-sec-title\">Velocidades</div>\n    <div class=\"sl-block\">\n      <div class=\"sl-top\"><span>Velocidade M\u00e1x. Manual</span><span class=\"num\" id=\"vmVal\">87%</span></div>\n      <input id=\"slVm\" type=\"range\" min=\"30\" max=\"100\" value=\"87\" oninput=\"setManualSpeed(this.value)\">\n    </div>\n    <div class=\"sl-block\">\n      <div class=\"sl-top\"><span>Velocidade Auto ECO</span><span class=\"num\" id=\"veVal\">67%</span></div>\n      <input id=\"slVe\" type=\"range\" min=\"30\" max=\"85\" value=\"67\" oninput=\"setEcoSpeed(this.value)\">\n    </div>\n    <div class=\"rad-note\">\n      <div class=\"sl-top\" style=\"margin-bottom:3px\">\n        <span style=\"color:#fbbf24\">Auto RADICAL (M\u00e1ximo Autom\u00e1tico)</span>\n        <span class=\"num\" style=\"color:#fbbf24\" id=\"radCapVal\">100%</span>\n      </div>\n      <div class=\"set-desc\">Opera sempre na pot\u00eancia m\u00e1xima e reduz gradualmente conforme a bateria descarrega.</div>\n      <div class=\"rad-bar\"><div id=\"radCapBar\" class=\"rad-bar-fill\"></div></div>\n    </div>\n  </div>\n\n  <div class=\"card card-brass adv-sec\">\n    <div class=\"adv-sec-title\">Diagn\u00f3stico &amp; Bancada</div>\n    <div class=\"set-row\">\n      <div class=\"set-info\">\n        <span class=\"set-name\">Modo Bancada</span>\n        <span class=\"set-desc\">Mostra na tela principal todos os dados dos sensores, teste individual de motores, trim e simula\u00e7\u00e3o FDIR.</span>\n      </div>\n      <label class=\"sw\"><input id=\"swBench\" type=\"checkbox\" onchange=\"setBenchEnabled(this.checked)\"><span></span></label>\n    </div>\n    <div id=\"goBenchWrap\" style=\"display:none;margin-top:8px\">\n      <button class=\"active\" style=\"width:100%;padding:10px\" onclick=\"openAdv(false)\">Ir para Tela Principal (Bancada Ativa)</button>\n    </div>\n  </div>\n</div>\n\n<script>\nlet ws, mode = 0, benchEnabled = false;\nlet joyX = 0, joyY = 0, joyMag = 0, draggingJoy = false;\nlet leverThr = 0, draggingThr = false;\nlet syncedInit = false;\n\nconst base = document.getElementById('joyBase');\nconst knob = document.getElementById('joyKnob');\nconst glow = document.getElementById('joyGlow');\nconst thrTrack = document.getElementById('thrTrack');\nconst thrHandle = document.getElementById('thrHandle');\nconst thrBar = document.getElementById('thrBar');\n\nfunction connectWS() {\n  ws = new WebSocket(`ws://${location.hostname}:81/`);\n  ws.onopen  = () => document.getElementById('helmIco').classList.remove('off');\n  ws.onclose = () => { document.getElementById('helmIco').classList.add('off'); setTimeout(connectWS, 1200); };\n  ws.onmessage = (e) => {\n    try { renderTel(JSON.parse(e.data)); } catch (_) {}\n  };\n}\nfunction wsSend(msg) { if (ws && ws.readyState === 1) ws.send(msg); }\n\nfunction openAdv(show) {\n  document.getElementById('mainView').classList.toggle('hidden', show);\n  document.getElementById('advView').classList.toggle('hidden', !show);\n}\n\nfunction setBenchEnabled(on) {\n  benchEnabled = !!on;\n  document.getElementById('swBench').checked = benchEnabled;\n  document.getElementById('benchPanel').classList.toggle('show', benchEnabled);\n  document.getElementById('goBenchWrap').style.display = benchEnabled ? 'block' : 'none';\n  if (benchEnabled) {\n    resetThrottle();\n    joyX = 0; joyY = 0; joyMag = 0; moveKnob(0, 0);\n    setMode(3);\n  } else if (mode === 3) {\n    setMode(0);\n  }\n}\n\nfunction syncModeUI(m) {\n  mode = m;\n  for (let i = 0; i < 3; i++) {\n    document.getElementById('m' + i).classList.toggle('active', i === m);\n  }\n}\nfunction setMode(m) {\n  syncModeUI(m);\n  if (m !== 0) {\n    leverThr = 0; updateThrottleUI();\n  }\n  wsSend('M:' + m);\n}\n\nfunction setManualSpeed(v) {\n  document.getElementById('vmVal').textContent = v + '%';\n  wsSend('VM:' + v);\n}\nfunction setEcoSpeed(v) {\n  document.getElementById('veVal').textContent = v + '%';\n  wsSend('VE:' + v);\n}\nfunction toggleImu(on) { wsSend('SI:' + (on ? 1 : 0)); }\nfunction toggleUs(on)  { wsSend('SU:' + (on ? 1 : 0)); }\nfunction setTrim(v) {\n  document.getElementById('trimVal').textContent = v + '%';\n  wsSend('T:' + (v / 100).toFixed(2));\n}\nfunction sendStop() {\n  joyX = 0; joyY = 0; joyMag = 0; leverThr = 0;\n  moveKnob(0, 0); updateThrottleUI();\n  syncModeUI(0);\n  wsSend('STOP');\n}\nfunction bench(l, r) {\n  if ((l !== 0 || r !== 0) && mode !== 3) setMode(3);\n  wsSend(`B:${l},${r}`);\n}\n\nfunction renderTel(d) {\n  // Bateria (icone compacto com porcentagem dentro + exclamacao se baixa/critica)\n  const bp = Math.max(0, Math.min(100, Math.round(d.bp)));\n  document.getElementById('batPct').textContent = bp + '%';\n  const bf = document.getElementById('batFill');\n  bf.style.width = bp + '%';\n  bf.classList.toggle('low', bp <= 20);\n  bf.classList.toggle('mid', bp > 20 && bp <= 45);\n\n  const batLow = !!(d.lb || d.cb || bp <= 20);\n  const batCrit = !!d.cb;\n  const bw = document.getElementById('batWarn');\n  bw.classList.toggle('show', batLow);\n  bw.classList.toggle('crit', batCrit);\n  document.getElementById('batBody').classList.toggle('warn-b', batLow && !batCrit);\n  document.getElementById('batBody').classList.toggle('crit-b', batCrit);\n  document.getElementById('batNub').classList.toggle('warn-b', batLow && !batCrit);\n  document.getElementById('batNub').classList.toggle('crit-b', batCrit);\n\n  // Inclinometro nautico + status de onda / falha IMU no proprio quadro (sem deslocar layout)\n  const imuActive = !!(d.imu && d.ie !== 0);\n  const p = imuActive ? d.p : 0;\n  const r = imuActive ? d.r : 0;\n  const shiftY = Math.max(-14, Math.min(14, p * 0.7));\n  const rotR = Math.max(-45, Math.min(45, -r));\n  document.getElementById('horizonSea').setAttribute('transform', `translate(30,30) rotate(${rotR.toFixed(1)}) translate(0,${shiftY.toFixed(1)})`);\n  document.getElementById('pitchVal').textContent = imuActive ? `${p.toFixed(0)}\u00b0` : 'OFF';\n  document.getElementById('rollVal').textContent  = imuActive ? `${r.toFixed(0)}\u00b0` : 'OFF';\n\n  const wb = document.getElementById('waveBadge');\n  document.getElementById('inclinCard').classList.toggle('warn-card', !imuActive);\n  if (d.ie === 0) {\n    wb.textContent = 'DESATIV.';\n    wb.className = 'w-tag warn';\n  } else if (!d.imu) {\n    wb.textContent = 'SENSOR OFF';\n    wb.className = 'w-tag warn';\n  } else if (d.rp) {\n    wb.textContent = 'AGITADO';\n    wb.className = 'w-tag warn';\n  } else if (d.wa > 0) {\n    wb.textContent = 'BOOST ONDA';\n    wb.className = 'w-tag boost';\n  } else if (d.wa < 0) {\n    wb.textContent = 'MAROLA';\n    wb.className = 'w-tag warn';\n  } else {\n    wb.textContent = 'CALMO';\n    wb.className = 'w-tag';\n  }\n\n  // Motores (1 porcentagem + 2 pontos verde/vermelho + alerta interno e borda amarela se OFF)\n  const pwrPct = Math.min(100, Math.round((Math.max(Math.abs(d.ml), Math.abs(d.mr)) / 0.75) * 100));\n  document.getElementById('motPct').textContent = pwrPct + '%';\n  document.getElementById('motBar').style.width = pwrPct + '%';\n  document.getElementById('mDotL').classList.toggle('bad', d.mf === 1);\n  document.getElementById('mDotR').classList.toggle('bad', d.mf === 2);\n  document.getElementById('motCard').classList.toggle('warn-card', d.mf === 1 || d.mf === 2);\n  document.getElementById('motNote').textContent =\n    d.mf === 1 ? 'MOTOR ESQ OFF' : (d.mf === 2 ? 'MOTOR DIR OFF' : '');\n\n  if (d.m !== mode) syncModeUI(d.m);\n\n  // Outras notificacoes (aparecem somente embaixo do botao Opcoes Avancadas)\n  const al = [];\n  if (d.ue === 0) al.push('<span class=\"pill\">ULTRASS\u00d4NICO DESATIVADO</span>');\n  else if (!d.us) al.push('<span class=\"pill\">ULTRASS\u00d4NICO OFFLINE</span>');\n  if (d.fs) al.push('<span class=\"pill\">FAILSAFE ATIVO</span>');\n  document.getElementById('alerts').innerHTML = al.join('');\n\n  // Sincronia das Opcoes Avancadas\n  if (!syncedInit) {\n    syncedInit = true;\n    if (typeof d.vm === 'number') { document.getElementById('slVm').value = d.vm; document.getElementById('vmVal').textContent = d.vm + '%'; }\n    if (typeof d.ve === 'number') { document.getElementById('slVe').value = d.ve; document.getElementById('veVal').textContent = d.ve + '%'; }\n    if (typeof d.ie === 'number') document.getElementById('swImu').checked = d.ie !== 0;\n    if (typeof d.ue === 'number') document.getElementById('swUs').checked  = d.ue !== 0;\n    if (typeof d.tr === 'number') {\n      const tv = Math.round(d.tr * 100);\n      document.getElementById('trim').value = tv;\n      document.getElementById('trimVal').textContent = tv + '%';\n    }\n  }\n  const rc = (typeof d.rc === 'number') ? d.rc : 100;\n  document.getElementById('radCapVal').textContent = rc + '%';\n  document.getElementById('radCapBar').style.width = rc + '%';\n  document.getElementById('imuStatusTxt').textContent = d.imu\n    ? 'Hardware OK \u00b7 Estabilizador sempre ativo enquanto ligado.'\n    : 'Hardware offline \u00b7 Navega\u00e7\u00e3o opera por tempo.';\n  document.getElementById('usStatusTxt').textContent = d.us\n    ? `Hardware OK (${Math.round(d.d)} cm) \u00b7 Desvio de bordas ativo.`\n    : 'Hardware offline \u00b7 Aut\u00f4nomo entra em modo seguro.';\n\n  // Telemetria completa no Painel de Modo Bancada\n  if (benchEnabled) {\n    document.getElementById('bBat').textContent = `${bp}% (${d.bv.toFixed(2)}V)`;\n    document.getElementById('bDist').textContent = (d.us && d.ue !== 0) ? `${Math.round(d.d)} cm` : (d.ue === 0 ? 'DESAT.' : 'OFFLINE');\n    const yaw = (typeof d.y === 'number') ? d.y.toFixed(0) : '0';\n    document.getElementById('bImu').textContent = imuActive ? `${d.p.toFixed(0)}\u00b0 / ${d.r.toFixed(0)}\u00b0 / ${yaw}\u00b0` : 'OFF';\n    document.getElementById('bMot').textContent = `${Math.round(d.ml * 100)}% / ${Math.round(d.mr * 100)}%`;\n    document.getElementById('bSens').textContent = `IMU ${imuActive ? 'ON' : 'OFF'} \u00b7 US ${(d.us && d.ue !== 0) ? 'ON' : 'OFF'}`;\n    document.getElementById('bCap').textContent  = `${imuActive ? 'ON' : 'OFF'} \u00b7 Rad ${rc}%`;\n  }\n}\n\n/* ===== Acelerador Nautico (Manete Vertical) ===== */\nfunction updateThrottleUI() {\n  const pct = (1 - leverThr) * 50; // +1 -> 0%, 0 -> 50%, -1 -> 100%\n  thrHandle.style.top = pct + '%';\n  const absPct = Math.abs(leverThr) * 50;\n  if (leverThr >= 0) {\n    thrBar.classList.remove('rev');\n    thrBar.style.top = (50 - absPct) + '%';\n    thrBar.style.height = absPct + '%';\n  } else {\n    thrBar.classList.add('rev');\n    thrBar.style.top = '50%';\n    thrBar.style.height = absPct + '%';\n  }\n  const v = Math.round(leverThr * 100);\n  document.getElementById('thrVal').textContent = (v > 0 ? '+' : '') + v + '%';\n  updateSpeedBadge();\n}\nfunction resetThrottle() {\n  leverThr = 0;\n  updateThrottleUI();\n  if (mode === 0) sendDriveCmd();\n}\nfunction handleThrPtr(e) {\n  const rect = thrTrack.getBoundingClientRect();\n  let norm = 1 - ((e.clientY - rect.top) / rect.height) * 2; // +1 topo .. -1 base\n  norm = Math.max(-1, Math.min(1, norm));\n  if (Math.abs(norm) < 0.06) norm = 0; // encaixe suave no Neutro\n  leverThr = norm;\n  updateThrottleUI();\n  if (mode !== 0) setMode(0);\n}\nthrTrack.addEventListener('pointerdown', (e) => { draggingThr = true; thrTrack.setPointerCapture(e.pointerId); handleThrPtr(e); });\nthrTrack.addEventListener('pointermove', (e) => { if (draggingThr) handleThrPtr(e); });\nthrTrack.addEventListener('pointerup', () => { draggingThr = false; });\nthrTrack.addEventListener('pointercancel', () => { draggingThr = false; });\n\n/* ===== Joystick Grande com Velocidade Proporcional ao Raio ===== */\nfunction updateSpeedBadge() {\n  const effThr = Math.max(-1, Math.min(1, leverThr + joyY));\n  const spd = Math.min(100, Math.round(Math.max(joyMag, Math.abs(effThr)) * 100));\n  document.getElementById('joySpd').textContent = 'VEL ' + spd + '%';\n  glow.style.opacity = (joyMag * 0.95).toFixed(2);\n}\nfunction moveKnob(nx, ny) {\n  const maxR = base.clientWidth * 0.37;\n  knob.style.left = (50 + nx * (maxR / base.clientWidth) * 100) + '%';\n  knob.style.top  = (50 - ny * (maxR / base.clientHeight) * 100) + '%';\n  updateSpeedBadge();\n}\nfunction handleJoyPtr(e) {\n  const rect = base.getBoundingClientRect();\n  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;\n  const maxR = rect.width * 0.38;\n  let dx = (e.clientX - cx) / maxR;\n  let dy = -(e.clientY - cy) / maxR;\n  let mag = Math.hypot(dx, dy);\n  if (mag > 1) { dx /= mag; dy /= mag; mag = 1; }\n  // Velocidade cresce suavemente conforme puxa do centro ate a borda do circulo\n  joyX = dx;\n  joyY = dy;\n  joyMag = mag;\n  moveKnob(dx, dy);\n  if (mode !== 0) setMode(0);\n}\nbase.addEventListener('pointerdown', (e) => { draggingJoy = true; base.setPointerCapture(e.pointerId); handleJoyPtr(e); });\nbase.addEventListener('pointermove', (e) => { if (draggingJoy) handleJoyPtr(e); });\nconst endJoy = () => { draggingJoy = false; joyX = 0; joyY = 0; joyMag = 0; moveKnob(0, 0); if (mode === 0) sendDriveCmd(); };\nbase.addEventListener('pointerup', endJoy);\nbase.addEventListener('pointercancel', endJoy);\n\nfunction sendDriveCmd() {\n  const thr = Math.max(-1, Math.min(1, leverThr + joyY));\n  wsSend(`J:${thr.toFixed(2)},${joyX.toFixed(2)}`);\n}\n\n// Heartbeat continuo a 20 Hz no modo MANUAL\nsetInterval(() => {\n  if (mode === 0) sendDriveCmd();\n}, 50);\n\nupdateThrottleUI();\nconnectWS();\n<\/script>\n</body>\n</html>";
+
+const frame = document.getElementById('phoneFrame');
+frame.srcdoc = REAL_WEB_UI_HTML.replace('<head>', '<head>\n' + MOCK_WS_SHIM);
+
+// ESP32-C3 Firmware Simulator (matches main.cpp + navigator.cpp)
+const PWM_HARD_CAP = 0.75;
+const LOW_BATT_CAP = 0.45;
+
+const sim = {
+  bv: 8.00, bp: 80, d: 185, p: 0, r: 0, y: 0,
+  ml: 0, mr: 0, m: 0,
+  vm: 87, ve: 67, ie: 1, ue: 1, tr: 0,
+  joyY: 0, joyX: 0, benchL: 0, benchR: 0,
+  imu: 1, us: 1, mf: 0, fs: 0,
+  wave: 0, wsOnline: true, filterZeroJ: true, t: 0
+};
+
+function radicalBatteryCap(bp) {
+  if (bp >= 80) return PWM_HARD_CAP;
+  if (bp <= 10) return 0.35;
+  return 0.38 + ((bp - 10) / 70) * (PWM_HARD_CAP - 0.38);
+}
+
+function appendLog(txt, cls = 'tx') {
+  const el = document.getElementById('wsLog');
+  const line = document.createElement('div');
+  line.className = cls;
+  const now = new Date().toLocaleTimeString('pt-BR', { hour12: false });
+  line.textContent = `[${now}] ${txt}`;
+  el.appendChild(line);
+  while (el.children.length > 90) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+function clearLog() { document.getElementById('wsLog').innerHTML = ''; }
+function toggleFilterJ() {
+  sim.filterZeroJ = !sim.filterZeroJ;
+  document.getElementById('btnFilterJ').textContent = `Ocultar J:0,0 (${sim.filterZeroJ ? 'ON' : 'OFF'})`;
+}
+function setSize(w, h, id) {
+  frame.width = w;
+  frame.height = h;
+  ['szSmall', 'szStd', 'szLarge', 'szLand'].forEach(k => {
+    document.getElementById(k).classList.toggle('active', k === id);
+  });
+}
+
+function syncMockFromSliders() {
+  sim.bv = Number(document.getElementById('slBat').value) / 100;
+  sim.bp = Math.max(0, Math.min(100, Math.round(((sim.bv - 6.40) / (8.40 - 6.40)) * 100)));
+  sim.d = Number(document.getElementById('slDist').value);
+  document.getElementById('lblBat').textContent = `${sim.bv.toFixed(2)} V (${sim.bp}%)`;
+  document.getElementById('lblDist').textContent = `${Math.round(sim.d)} cm`;
+}
+function setBatteryPreset(v100) {
+  document.getElementById('slBat').value = v100;
+  syncMockFromSliders();
+}
+function setWave(lvl) {
+  sim.wave = lvl;
+  const names = ['Calma', 'Marola', 'Agitada'];
+  document.getElementById('lblWave').textContent = names[lvl];
+  [0, 1, 2].forEach(i => {
+    const b = document.getElementById('wv' + i);
+    b.className = 'btn' + (i === lvl ? (lvl === 0 ? ' ok' : lvl === 1 ? ' warn' : ' err') : '');
+  });
+}
+function toggleFlag(key) {
+  sim[key] = sim[key] ? 0 : 1;
+  document.getElementById('btnImu').textContent = `HW MPU6050: ${sim.imu ? 'ON' : 'OFF'}`;
+  document.getElementById('btnImu').className = 'btn' + (sim.imu ? '' : ' warn');
+  document.getElementById('btnUs').textContent = `HW HC-SR04: ${sim.us ? 'ON' : 'OFF'}`;
+  document.getElementById('btnUs').className = 'btn' + (sim.us ? '' : ' warn');
+  document.getElementById('btnFs').textContent = `Failsafe: ${sim.fs ? 'ATIVO' : 'OFF'}`;
+  document.getElementById('btnFs').className = 'btn' + (sim.fs ? ' warn' : '');
+}
+function syncMotorFaultBtns() {
+  const bL = document.getElementById('btnML');
+  const bR = document.getElementById('btnMR');
+  bL.textContent = `Motor Esq: ${sim.mf === 1 ? 'OFF' : 'ON'}`;
+  bL.className = 'btn' + (sim.mf === 1 ? ' err' : '');
+  bR.textContent = `Motor Dir: ${sim.mf === 2 ? 'OFF' : 'ON'}`;
+  bR.className = 'btn' + (sim.mf === 2 ? ' err' : '');
+}
+function toggleMotorFault(side) {
+  sim.mf = (sim.mf === side) ? 0 : side;
+  syncMotorFaultBtns();
+}
+function toggleWs() {
+  sim.wsOnline = !sim.wsOnline;
+  document.getElementById('btnWs').textContent = `Wi-Fi WS: ${sim.wsOnline ? 'ON' : 'OFF'}`;
+  document.getElementById('btnWs').className = 'btn' + (sim.wsOnline ? '' : ' err');
+  document.getElementById('wsBadge').textContent = sim.wsOnline ? 'WS :81 OK' : 'DESCONECTADO';
+  document.getElementById('wsBadge').style.color = sim.wsOnline ? '#22c55e' : '#ef4444';
+  frame.contentWindow.postMessage({ type: 'ws_toggle', online: sim.wsOnline }, '*');
+  appendLog(sim.wsOnline ? 'WebSocket reconectado' : 'WebSocket desconectado (simulado)', 'sys');
+}
+
+window.addEventListener('message', (ev) => {
+  const d = ev.data || {};
+  if (d.type === 'ws_open') {
+    appendLog('Celular conectado em ws://192.168.4.1:81/', 'sys');
+    return;
+  }
+  if (d.type !== 'ws_tx') return;
+  const msg = d.msg;
+
+  if (!(sim.filterZeroJ && (msg === 'J:0.00,0.00' || msg === 'J:0,0'))) {
+    appendLog(`TX -> ${msg}`, 'tx');
+  }
+
+  if (msg.startsWith('J:')) {
+    const [y, x] = msg.slice(2).split(',').map(Number);
+    sim.joyY = isFinite(y) ? y : 0;
+    sim.joyX = isFinite(x) ? x : 0;
+  } else if (msg.startsWith('M:')) {
+    sim.m = Number(msg.slice(2)) || 0;
+    sim.joyX = sim.joyY = sim.benchL = sim.benchR = 0;
+  } else if (msg.startsWith('VM:')) {
+    sim.vm = Math.max(30, Math.min(100, Number(msg.slice(3)) || 87));
+  } else if (msg.startsWith('VE:')) {
+    sim.ve = Math.max(30, Math.min(85, Number(msg.slice(3)) || 67));
+  } else if (msg.startsWith('SI:')) {
+    sim.ie = Number(msg.slice(3)) ? 1 : 0;
+  } else if (msg.startsWith('SU:')) {
+    sim.ue = Number(msg.slice(3)) ? 1 : 0;
+  } else if (msg.startsWith('T:')) {
+    sim.tr = Math.max(-0.25, Math.min(0.25, Number(msg.slice(2)) || 0));
+  } else if (msg.startsWith('B:')) {
+    const [l, r] = msg.slice(2).split(',').map(Number);
+    sim.benchL = isFinite(l) ? l : 0;
+    sim.benchR = isFinite(r) ? r : 0;
+    if (Math.abs(sim.benchL) > 0.01 || Math.abs(sim.benchR) > 0.01) sim.m = 3;
+  } else if (msg.startsWith('F:')) {
+    sim.mf = Number(msg.slice(2)) || 0;
+    syncMotorFaultBtns();
+  } else if (msg === 'CAL') {
+    sim.y = 0;
+    appendLog('ESP32: Giroscópio calibrado!', 'sys');
+  } else if (msg === 'STOP') {
+    sim.m = 0;
+    sim.joyX = sim.joyY = sim.benchL = sim.benchR = 0;
+  }
+});
+
+setInterval(() => {
+  sim.t += 0.15;
+  const hasImu = !!(sim.imu && sim.ie);
+  const hasUs  = !!(sim.us && sim.ue);
+  const waveAmp = sim.wave === 0 ? 1.8 : sim.wave === 1 ? 8.0 : 16.0;
+  sim.p = hasImu ? Math.sin(sim.t * 2.1) * waveAmp : 0;
+  sim.r = hasImu ? Math.cos(sim.t * 1.6) * waveAmp * 1.15 : 0;
+
+  const cb = sim.bv <= 6.40 ? 1 : 0;
+  const lb = (!cb && sim.bv <= 6.80) ? 1 : 0;
+  const radCap = radicalBatteryCap(sim.bp);
+  const rc = Math.round((radCap / PWM_HARD_CAP) * 100);
+
+  const rp = (hasImu && Math.abs(sim.r) > 10) ? 1 : 0;
+  const wa = (hasImu && !rp) ? (sim.p > 5 ? 1 : sim.p < -5 ? -1 : 0) : 0;
+
+  let ml = 0, mr = 0, st = 'Manual';
+  if (cb) {
+    st = 'BATERIA CRITICA';
+  } else if (sim.m === 3) {
+    st = 'Modo Bancada';
+    ml = sim.benchL * 0.50;
+    mr = sim.benchR * 0.50;
+  } else if (sim.fs && sim.m === 0) {
+    st = 'Failsafe';
+  } else if (sim.m === 0) {
+    st = lb ? 'Manual (ECO <20%)' : 'Manual';
+    let cap = (sim.vm / 100) * PWM_HARD_CAP;
+    if (lb && cap > LOW_BATT_CAP) cap = LOW_BATT_CAP;
+    const rawL = Math.max(-1, Math.min(1, sim.joyY + sim.joyX + sim.tr));
+    const rawR = Math.max(-1, Math.min(1, sim.joyY - sim.joyX - sim.tr));
+    ml = Math.abs(rawL) < 0.08 ? 0 : rawL * cap;
+    mr = Math.abs(rawR) < 0.08 ? 0 : rawR * cap;
+    sim.y += (ml - mr) * 14;
+  } else if (sim.m === 1) {
+    if (!hasUs) {
+      st = 'Auto Seguro (Sem US!)';
+      ml = 0.21; mr = 0.15;
+    } else {
+      let cap = (sim.ve / 100) * PWM_HARD_CAP;
+      if (lb && cap > LOW_BATT_CAP) cap = LOW_BATT_CAP;
+      st = sim.d < 95 ? 'Buscando Campo Livre' : 'ECO: Reto Centro';
+      ml = (sim.d < 95 ? 0.50 : 0.72) * cap;
+      mr = (sim.d < 95 ? -0.45 : 0.72) * cap;
+    }
+    sim.y += (ml - mr) * 12;
+  } else if (sim.m === 2) {
+    if (!hasUs) {
+      st = 'Auto Seguro (Sem US!)';
+      ml = 0.21; mr = 0.15;
+    } else {
+      const stunt = !lb && (Math.floor(sim.t / 5) % 3 === 2);
+      st = stunt ? 'Radical: Piao 360' : 'Radical: Reto Centro';
+      ml = (stunt ? 0.95 : 0.88) * radCap;
+      mr = (stunt ? -0.95 : 0.88) * radCap;
+    }
+    sim.y += (ml - mr) * 18;
+  }
+
+  if (sim.mf === 1) ml = 0;
+  if (sim.mf === 2) mr = 0;
+
+  const payload = JSON.stringify({
+    bv: sim.bv, bp: sim.bp, d: sim.d, p: sim.p, r: sim.r, y: sim.y,
+    ml, mr, m: sim.m, imu: sim.imu, us: sim.us,
+    ie: sim.ie, ue: sim.ue, vm: sim.vm, ve: sim.ve, rc, tr: sim.tr,
+    lb, cb, mf: sim.mf, fs: sim.fs, rp, wa, st
+  });
+
+  if (sim.wsOnline && frame.contentWindow) {
+    frame.contentWindow.postMessage({ type: 'ws_rx', payload }, '*');
+  }
+}, 150);
+
+syncMockFromSliders();
+</script>
+</body>
+</html>

@@ -35,13 +35,14 @@ Projeto estruturado para **VS Code + extensão PlatformIO IDE**.
 | [`src/motors.cpp`](src/motors.cpp) | Controle PWM `20 kHz` para `DRV8833` + **modo monomotor (remada pulsada com reverso)** |
 | [`src/sensors.cpp`](src/sensors.cpp) | Leitura calibrada de bateria (`GPIO0`), driver `MPU6050` (com recuperação I2C) e `HC-SR04` (filtro mediana + taxa de aproximação) |
 | [`src/navigator.cpp`](src/navigator.cpp) | Controle Manual estabilizado, Autônomo `ECO`, Autônomo `RADICAL` (4 manobras a cada 15 s), Radar Giroscópico e FDIR automático |
-| [`include/web_ui.h`](include/web_ui.h) | WebApp embarcado (joystick virtual, telemetria em tempo real, alertas FDIR e Modo Bancada) |
+| [`include/web_ui.h`](include/web_ui.h) | WebApp náutico embarcado (leme joystick radial, acelerador, inclinômetro marítimo, status dos motores, Opções Avançadas e Modo Bancada) |
 | [`src/main.cpp`](src/main.cpp) | Wi-Fi AP otimizado (`8.5 dBm` p/ SuperMini), HTTP + WebSocket, loop de controle a `50 Hz` e LED de status |
 
 ---
 
 ## Calibração Rápida na 1ª Ligação
 
-1. **Ajuste da bateria:** Meça a tensão real da bateria `2S` com multímetro e compare com o valor na tela do celular. Se houver diferença, ajuste `BAT_CALIB_FACTOR` em [`include/config.h`](include/config.h).
-2. **Sentido dos motores:** Entre no modo **`BANCADA`** na tela do celular e segure `Motor Esq FRENTE` e `Motor Dir FRENTE` (sem hélices ou com cuidado). Se algum soprar ar para o lado errado, troque `INVERT_MOTOR_LEFT` ou `INVERT_MOTOR_RIGHT` para `true` em [`include/config.h`](include/config.h) (ou inverta os 2 fios no `DRV8833`).
-3. **Teste de resiliência (FDIR):** No modo `BANCADA` você pode clicar em `Simular Esq Morto` ou `Simular Dir Morto` para ver na prática o barco operando com 1 único motor!
+1. **Ajuste da bateria:** Abra **`⚙ OPÇÕES AVANÇADAS`** no final da tela do celular e habilite o **Modo Bancada** para ver a tensão exata da bateria `2S` na tela principal. Compare com o multímetro e, se houver diferença, ajuste `BAT_CALIB_FACTOR` em [`include/config.h`](include/config.h).
+2. **Sentido dos motores:** Com o **Modo Bancada** habilitado, segure `Motor Esq FRENTE` e `Motor Dir FRENTE` (sem hélices ou com cuidado). Se algum soprar ar para o lado errado, troque `INVERT_MOTOR_LEFT` ou `INVERT_MOTOR_RIGHT` para `true` em [`include/config.h`](include/config.h) (ou inverta os 2 fios no `DRV8833`).
+3. **Teste de resiliência (FDIR):** No painel de **Modo Bancada** você pode clicar em `Simular Esq Morto` ou `Simular Dir Morto` para ver na prática o barco operando com 1 único motor (o ponto correspondente no quadro `Motores` muda de verde para vermelho)!
+4. **Preview local no navegador:** Para testar a interface sem precisar gravar o ESP32, abra [`simulator/web_ui_preview.html`](../simulator/web_ui_preview.html) ou o simulador 2D da piscina em [`simulator/index.html`](../simulator/index.html).

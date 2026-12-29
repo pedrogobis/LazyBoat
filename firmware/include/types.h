@@ -65,15 +65,19 @@ struct SensorSnapshot {
 };
 
 struct ControlInput {
-    float throttle       = 0.0f; // -1.0 .. +1.0
-    float steering       = 0.0f; // -1.0 (esq) .. +1.0 (dir)
-    float trim           = 0.0f; // -0.25 .. +0.25
-    bool  stabilizerOn   = true;
-    SpeedProfile profile = SPEED_NORMAL;
-    BoatMode mode        = MODE_MANUAL;
-    uint32_t lastCmdMs   = 0;
+    float throttle         = 0.0f; // -1.0 .. +1.0
+    float steering         = 0.0f; // -1.0 (esq) .. +1.0 (dir)
+    float trim             = 0.0f; // -0.25 .. +0.25
+    bool  stabilizerOn     = true; // Sempre ligado quando MPU6050 esta ativo
+    bool  imuEnabled       = true; // Pode ser desativado em Opcoes Avancadas
+    bool  usEnabled        = true; // Pode ser desativado em Opcoes Avancadas
+    float manualSpeedScale = 0.87f; // 0.30..1.00 da potencia segura maxima (PWM_HARD_CAP)
+    float ecoSpeedScale    = 0.67f; // 0.30..0.85 da potencia segura maxima
+    SpeedProfile profile   = SPEED_NORMAL;
+    BoatMode mode          = MODE_MANUAL;
+    uint32_t lastCmdMs     = 0;
 
     // Modo Bancada (teste individual)
-    float benchLeft      = 0.0f;
-    float benchRight     = 0.0f;
+    float benchLeft        = 0.0f;
+    float benchRight       = 0.0f;
 };

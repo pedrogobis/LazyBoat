@@ -15,6 +15,9 @@ public:
     const char* statusText() const { return _statusText; }
     StuntType   activeStunt() const { return _activeStunt; }
 
+    // Calcula o teto de potencia dinamico do modo RADICAL conforme a bateria
+    static float radicalBatteryCap(uint8_t batteryPct);
+
     // Permite simular ou limpar falha de motor pelo Modo Bancada
     void setManualMotorFault(MotorFaultState st, FaultFlags& faults);
 
@@ -29,14 +32,14 @@ private:
     };
 
     float effectiveMaxScale(const ControlInput& input, const FaultFlags& faults) const;
-    float applyWaveRollLimit(float throttle, const SensorSnapshot& sens, FaultFlags& faults) const;
-    void  checkMotorFaultFDIR(uint32_t nowMs, float cmdL, float cmdR, const SensorSnapshot& sens, FaultFlags& faults);
+    float applyWaveRollLimit(float throttle, const ControlInput& input, const SensorSnapshot& sens, FaultFlags& faults) const;
+    void  checkMotorFaultFDIR(uint32_t nowMs, float cmdL, float cmdR, const ControlInput& input, const SensorSnapshot& sens, FaultFlags& faults);
 
     void runManual(uint32_t nowMs, const ControlInput& input, const SensorSnapshot& sens, FaultFlags& faults, MotorController& motors);
     void runAutonomous(uint32_t nowMs, bool radicalMode, const ControlInput& input, const SensorSnapshot& sens, FaultFlags& faults, MotorController& motors);
     void pickNextPattern(uint32_t nowMs, float currentYawDeg);
     void startStunt(uint32_t nowMs, const SensorSnapshot& sens, const FaultFlags& faults);
-    void runStunt(uint32_t nowMs, const SensorSnapshot& sens, const FaultFlags& faults, float& outL, float& outR);
+    void runStunt(uint32_t nowMs, bool hasImu, const SensorSnapshot& sens, const FaultFlags& faults, float& outL, float& outR);
 
     NavState      _state            = NAV_CRUISE;
     uint32_t      _stateStartMs     = 0;

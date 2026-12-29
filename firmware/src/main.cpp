@@ -72,9 +72,21 @@ static void handleWebSocketEvent(uint8_t clientNum, WStype_t type, uint8_t* payl
         }
     } else if (strncmp(msg, "P:", 2) == 0) {
         int p = atoi(msg + 2);
-        if (p >= 0 && p <= 2) ctrl.profile = static_cast<SpeedProfile>(p);
-    } else if (strncmp(msg, "S:", 2) == 0) {
-        ctrl.stabilizerOn = (atoi(msg + 2) != 0);
+        if (p == 0) { ctrl.profile = SPEED_ECO;    ctrl.manualSpeedScale = 0.67f; }
+        if (p == 1) { ctrl.profile = SPEED_NORMAL; ctrl.manualSpeedScale = 0.87f; }
+        if (p == 2) { ctrl.profile = SPEED_MAX;    ctrl.manualSpeedScale = 1.00f; }
+    } else if (strncmp(msg, "VM:", 3) == 0) {
+        int pct = constrain(atoi(msg + 3), 30, 100);
+        ctrl.manualSpeedScale = pct / 100.0f;
+    } else if (strncmp(msg, "VE:", 3) == 0) {
+        int pct = constrain(atoi(msg + 3), 30, 85);
+        ctrl.ecoSpeedScale = pct / 100.0f;
+    } else if (strncmp(msg, "SI:", 3) == 0) {
+        ctrl.imuEnabled = (atoi(msg + 3) != 0);
+        Serial.printf("[CFG] MPU6050 %s via UI\n", ctrl.imuEnabled ? "ATIVADO" : "DESATIVADO");
+    } else if (strncmp(msg, "SU:", 3) == 0) {
+        ctrl.usEnabled = (atoi(msg + 3) != 0);
+        Serial.printf("[CFG] HC-SR04 %s via UI\n", ctrl.usEnabled ? "ATIVADO" : "DESATIVADO");
     } else if (strncmp(msg, "T:", 2) == 0) {
         ctrl.trim = constrain(atof(msg + 2), -0.25f, 0.25f);
     } else if (strncmp(msg, "B:", 2) == 0) {
@@ -82,6 +94,9 @@ static void handleWebSocketEvent(uint8_t clientNum, WStype_t type, uint8_t* payl
         if (sscanf(msg + 2, "%f,%f", &bl, &br) == 2) {
             ctrl.benchLeft  = constrain(bl, -1.0f, 1.0f);
             ctrl.benchRight = constrain(br, -1.0f, 1.0f);
+            if (fabsf(ctrl.benchLeft) > 0.01f || fabsf(ctrl.benchRight) > 0.01f) {
+                ctrl.mode = MODE_BENCH_TEST;
+            }
             ctrl.lastCmdMs  = now;
         }
     } else if (strncmp(msg, "F:", 2) == 0) {
@@ -108,21 +123,35 @@ static void handleWebSocketEvent(uint8_t clientNum, WStype_t type, uint8_t* payl
 
 static void broadcastTelemetry() {
     const SensorSnapshot& s = sensors.data();
-    char buf[280];
+    const unsigned radPct = static_cast<unsigned>(
+        (BoatNavigator::radicalBatteryCap(s.batteryPct) / PWM_HARD_CAP) * 100.0f + 0.5f
+    );
+    const unsigned vmPct = static_cast<unsigned>(ctrl.manualSpeedScale * 100.0f + 0.5f);
+    const unsigned vePct = static_cast<unsigned>(ctrl.ecoSpeedScale * 100.0f + 0.5f);
+
+    char buf[384];
     snprintf(buf, sizeof(buf),
-             "{\"bv\":%.2f,\"bp\":%u,\"d\":%.1f,\"p\":%.1f,\"r\":%.1f,"
+             "{\"bv\":%.2f,\"bp\":%u,\"d\":%.1f,\"p\":%.1f,\"r\":%.1f,\"y\":%.0f,"
              "\"ml\":%.2f,\"mr\":%.2f,\"m\":%u,\"imu\":%u,\"us\":%u,"
+             "\"ie\":%u,\"ue\":%u,\"vm\":%u,\"ve\":%u,\"rc\":%u,\"tr\":%.2f,"
              "\"lb\":%u,\"cb\":%u,\"mf\":%u,\"fs\":%u,\"rp\":%u,\"wa\":%d,\"st\":\"%s\"}",
              s.batteryVoltage,
              static_cast<unsigned>(s.batteryPct),
              s.distanceCm,
              s.pitchDeg,
              s.rollDeg,
+             s.yawDeg,
              motors.lastLeft(),
              motors.lastRight(),
              static_cast<unsigned>(ctrl.mode),
              s.imuValid ? 1U : 0U,
              s.usValid ? 1U : 0U,
+             ctrl.imuEnabled ? 1U : 0U,
+             ctrl.usEnabled ? 1U : 0U,
+             vmPct,
+             vePct,
+             radPct,
+             ctrl.trim,
              faults.lowBattEco ? 1U : 0U,
              faults.critBattCutoff ? 1U : 0U,
              static_cast<unsigned>(faults.motorFault),

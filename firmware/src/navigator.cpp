@@ -50,10 +50,17 @@ void BoatNavigator::setManualMotorFault(MotorFaultState st, FaultFlags& faults) 
     _motorAnomalyMs   = 0;
 }
 
+float BoatNavigator::radicalBatteryCap(uint8_t batteryPct) {
+    // Modo RADICAL sempre no maximo com bateria cheia (>=80%) e reduz
+    // progressivamente conforme a carga cai para proteger autonomia e celulas 18650.
+    if (batteryPct >= 80) return PWM_HARD_CAP;
+    if (batteryPct <= 10) return 0.35f;
+    const float t = static_cast<float>(batteryPct - 10) / 70.0f; // 0.0 (10%) .. 1.0 (80%)
+    return 0.38f + t * (PWM_HARD_CAP - 0.38f);
+}
+
 float BoatNavigator::effectiveMaxScale(const ControlInput& input, const FaultFlags& faults) const {
-    float cap = PROFILE_NORM;
-    if (input.profile == SPEED_ECO) cap = PROFILE_ECO;
-    else if (input.profile == SPEED_MAX) cap = PROFILE_MAX;
+    float cap = clampf(input.manualSpeedScale, 0.30f, 1.00f) * PWM_HARD_CAP;
 
     if (faults.lowBattEco && cap > LOW_BATT_CAP) {
         cap = LOW_BATT_CAP;
@@ -61,10 +68,10 @@ float BoatNavigator::effectiveMaxScale(const ControlInput& input, const FaultFla
     return clampf(cap, 0.0f, PWM_HARD_CAP);
 }
 
-float BoatNavigator::applyWaveRollLimit(float throttle, const SensorSnapshot& sens, FaultFlags& faults) const {
+float BoatNavigator::applyWaveRollLimit(float throttle, const ControlInput& input, const SensorSnapshot& sens, FaultFlags& faults) const {
     faults.rollProtection = false;
     faults.waveAdapt      = 0;
-    if (faults.imuOffline || !sens.imuValid) return throttle;
+    if (!input.imuEnabled || faults.imuOffline || !sens.imuValid) return throttle;
 
     const float absRoll = fabsf(sens.rollDeg);
 
@@ -100,8 +107,9 @@ float BoatNavigator::applyWaveRollLimit(float throttle, const SensorSnapshot& se
 }
 
 void BoatNavigator::checkMotorFaultFDIR(uint32_t nowMs, float cmdL, float cmdR,
+                                        const ControlInput& input,
                                         const SensorSnapshot& sens, FaultFlags& faults) {
-    if (_manualFaultLock || faults.motorFault != MOTOR_OK || faults.imuOffline || !sens.imuValid) {
+    if (_manualFaultLock || faults.motorFault != MOTOR_OK || !input.imuEnabled || faults.imuOffline || !sens.imuValid) {
         _motorAnomalyMs = 0;
         return;
     }
@@ -174,9 +182,9 @@ void BoatNavigator::runManual(uint32_t nowMs,
     float throttle = input.throttle;
     float steer    = input.steering;
 
-    // Estabilizador de ondas & linha reta (quando ligado e IMU online)
-    if (input.stabilizerOn && !faults.imuOffline && sens.imuValid && faults.motorFault == MOTOR_OK) {
-        throttle = applyWaveRollLimit(throttle, sens, faults);
+    // Estabilizador de ondas & linha reta (sempre ativo quando IMU habilitado e online)
+    if (input.imuEnabled && !faults.imuOffline && sens.imuValid && faults.motorFault == MOTOR_OK) {
+        throttle = applyWaveRollLimit(throttle, input, sens, faults);
 
         // Trava rumo reto quando joystick acelera sem virar
         if (fabsf(throttle) > 0.20f && fabsf(steer) < 0.08f) {
@@ -192,13 +200,14 @@ void BoatNavigator::runManual(uint32_t nowMs,
     } else {
         _headingLocked        = false;
         faults.rollProtection = false;
+        faults.waveAdapt      = 0;
     }
 
     // Mistura diferencial + trim
     float left  = clampf(throttle + steer + input.trim, -1.0f, 1.0f);
     float right = clampf(throttle - steer - input.trim, -1.0f, 1.0f);
 
-    checkMotorFaultFDIR(nowMs, left, right, sens, faults);
+    checkMotorFaultFDIR(nowMs, left, right, input, sens, faults);
 
     const float cap = effectiveMaxScale(input, faults);
     motors.drive(left, right, cap, faults.motorFault);
@@ -229,10 +238,9 @@ void BoatNavigator::startStunt(uint32_t nowMs, const SensorSnapshot& sens, const
     Serial.printf("[RADICAL] Iniciando manobra #%u\n", static_cast<unsigned>(_activeStunt));
 }
 
-void BoatNavigator::runStunt(uint32_t nowMs, const SensorSnapshot& sens, const FaultFlags& faults,
+void BoatNavigator::runStunt(uint32_t nowMs, bool hasImu, const SensorSnapshot& sens, const FaultFlags& faults,
                              float& outL, float& outR) {
     const uint32_t dt = nowMs - _stateStartMs;
-    const bool hasImu = (!faults.imuOffline && sens.imuValid);
 
     // Se estiver em modo 1 motor: adapta manobras radicais p/ Piao Monomotor ou Reversao Rapida!
     if (faults.motorFault != MOTOR_OK) {
@@ -326,8 +334,8 @@ void BoatNavigator::runAutonomous(uint32_t nowMs, bool radicalMode,
                                   const SensorSnapshot& sens,
                                   FaultFlags& faults,
                                   MotorController& motors) {
-    const bool hasImu = (!faults.imuOffline && sens.imuValid);
-    const bool hasUs  = (!faults.usOffline  && sens.usValid);
+    const bool hasImu = (input.imuEnabled && !faults.imuOffline && sens.imuValid);
+    const bool hasUs  = (input.usEnabled  && !faults.usOffline  && sens.usValid);
     const uint32_t dt = nowMs - _stateStartMs;
 
     // 1) Se o ultrassonico falhar completamente: Patrulha Segura lentissima (evita batida cega)
@@ -444,11 +452,11 @@ void BoatNavigator::runAutonomous(uint32_t nowMs, bool radicalMode,
             }
 
             // Velocidade base de cruzeiro
-            float baseThr = radicalMode ? 0.76f : 0.64f;
+            float baseThr = radicalMode ? 0.88f : 0.68f;
             if (sens.distanceCm < AUTO_WALL_SLOW_CM) {
                 baseThr *= 0.65f;
             }
-            baseThr = applyWaveRollLimit(baseThr, sens, faults);
+            baseThr = applyWaveRollLimit(baseThr, input, sens, faults);
 
             // Se ainda estiver retornando p/ o meio da piscina apos mapeamento ou desvio:
             if (nowMs < _returnCenterUntilMs) {
@@ -597,7 +605,7 @@ void BoatNavigator::runAutonomous(uint32_t nowMs, bool radicalMode,
         }
 
         case NAV_STUNT: {
-            runStunt(nowMs, sens, faults, outL, outR);
+            runStunt(nowMs, hasImu, sens, faults, outL, outR);
             // Protecao de roll continua ativa mesmo durante manobras!
             if (hasImu && fabsf(sens.rollDeg) > ROLL_SAFE_LIMIT_DEG) {
                 faults.rollProtection = true;
@@ -608,10 +616,17 @@ void BoatNavigator::runAutonomous(uint32_t nowMs, bool radicalMode,
         }
     }
 
-    checkMotorFaultFDIR(nowMs, outL, outR, sens, faults);
+    checkMotorFaultFDIR(nowMs, outL, outR, input, sens, faults);
 
-    // Teto de potencia do autonomo: ECO usa 50%, RADICAL usa ate 75% (caindo p/ 45% se bateria < 20%!)
-    float cap = radicalMode ? PROFILE_MAX : PROFILE_ECO;
-    if (faults.lowBattEco && cap > LOW_BATT_CAP) cap = LOW_BATT_CAP;
+    // Teto de potencia do autonomo:
+    // - RADICAL: sempre no maximo (PWM_HARD_CAP) e reduz gradualmente conforme a bateria cai!
+    // - ECO: usa a velocidade configurada em Opcoes Avancadas (com protecao ECO <20%).
+    float cap = 0.0f;
+    if (radicalMode) {
+        cap = radicalBatteryCap(sens.batteryPct);
+    } else {
+        cap = clampf(input.ecoSpeedScale, 0.30f, 0.85f) * PWM_HARD_CAP;
+        if (faults.lowBattEco && cap > LOW_BATT_CAP) cap = LOW_BATT_CAP;
+    }
     motors.drive(outL, outR, cap, faults.motorFault);
 }
